@@ -237,6 +237,35 @@ function texte(i, t, e, n, s, r, a, o = 'bold 200px "Arial Narrow", Arial, sans-
     h = c.actualBoundingBoxAscent + c.actualBoundingBoxDescent;
   (i.translate(e, n), i.scale(s / l, r / h), i.fillText(t, c.actualBoundingBoxLeft, c.actualBoundingBoxAscent), i.restore());
 }
+/* ------------------------------------------------------------ enseigne */
+
+// Les deux flancs de la caisse arrière portent le nom de l'entreprise, sur une même toile repeinte à la demande.
+let nomEntreprise = "";
+function peindreEnseigne(g, l, h) {
+  g.clearRect(0, 0, l, h);
+  if (!nomEntreprise) return;
+  fond(g, l, h, "#1f2427");
+  g.fillStyle = "#f3f3ee";
+  g.fillRect(h * 0.05, h * 0.05, l - h * 0.1, h * 0.9);
+  g.fillStyle = "#1f2427";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  const texte = nomEntreprise.toLocaleUpperCase("fr-FR");
+  let taille = h * 0.78;
+  const police = () => (g.font = `900 ${taille}px "Big Shoulders Stencil", "Arial Narrow", sans-serif`);
+  police();
+  const large = g.measureText(texte).width;
+  if (large > l * 0.92) (taille *= Math.max(0.6, (l * 0.92) / large)), police();
+  g.fillText(texte, l / 2, h * 0.54, l * 0.92);
+}
+/** Écrit (ou efface, si vide) le nom de l'entreprise sur le train. */
+function inscrire(nom) {
+  nomEntreprise = nom;
+  const carte = decalsCache.get("enseigne")?.map;
+  if (!carte) return;
+  peindreEnseigne(carte.image.getContext("2d"), carte.image.width, carte.image.height);
+  carte.needsUpdate = true;
+}
 var DEMI_LARGEUR = 1.27,
   Y_CORNICHE = 3.31,
   Y_TOIT = 3.456,
@@ -915,6 +944,8 @@ function caisseArriere() {
         [0.495, Y_PAREBRISE],
       ],
       u = [s, r].map((m) => retrait(m, 0.02));
+    // Centrée là où chaque flanc est dégagé : les portes ouvertes à gauche, la petite fenêtre à droite.
+    h.decal(l > 0 ? 8.5 : 10.25, 2.66, 5.4, 0.96, "enseigne", peindreEnseigne, { off: 0.045, res: 1024 });
     (h.plate("orange", d, { d: 0.04, off: -0.04, holes: u }),
       h.plate("interior", d, { d: 0.01, off: -0.052, holes: u }),
       h.pane(s, { mull: 1.38 }),
@@ -2073,7 +2104,7 @@ function charrues() {
   });
 }
 
-export { materiaux, COTES };
+export { materiaux, COTES, inscrire };
 
 /** Coupe les triangles dont une arête dépasse `max` : la tôle peut alors onduler sans que les bandes et les plaques la traversent. */
 function affiner(geo, max = 0.55) {

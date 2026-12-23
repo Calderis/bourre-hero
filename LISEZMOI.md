@@ -16,7 +16,8 @@ Ouvrir <https://calderis.github.io/bourre-hero/> sur le grand écran, puis scann
 
 2. Ouvrir `http://localhost:8080` sur le grand écran.
 3. Scanner le QR code avec chaque téléphone, donner un prénom, appuyer sur « Prendre son poste ».
-4. Cliquer une fois sur le grand écran pour ouvrir le son, puis « Lancer le chantier » (depuis l'écran ou depuis le téléphone du chef de chantier, le premier arrivé).
+4. Le chef de chantier saisit le nom de son entreprise (sur son téléphone, ou sur le grand écran) : il est peint sur les flancs du train.
+5. Cliquer une fois sur le grand écran pour ouvrir le son, puis « Lancer le chantier » (depuis l'écran ou depuis le téléphone du chef de chantier, le premier arrivé).
 
 Seul ? Un intérimaire automatique tient l'autre file. Sans téléphone, « Jouer au clavier » suffit, à une ou deux personnes.
 
@@ -27,6 +28,12 @@ Double-cliquer sur `index.html` ne fonctionne pas : les navigateurs refusent les
 Déposer le dossier tel quel sur n'importe quel hébergement statique en **HTTPS** (GitHub Pages, Netlify, serveur interne…). Rien à compiler, pas de base de données. `serveur.mjs` devient inutile.
 
 Le HTTPS est nécessaire pour la vraie secousse et la vraie inclinaison du téléphone : en `http://`, les navigateurs coupent les capteurs de mouvement. Sans capteur, on frotte l'écran du doigt, et cela compte comme une secousse ; dans les virages, deux leviers apparaissent sur les bords de l'écran.
+
+## Le classement des entreprises
+
+Chaque chantier ajoute à l'entreprise les mètres de voie parcourus, qu'il soit terminé, cassé ou abandonné en route. Le grand écran affiche les cinq premières et, au bilan, l'écart à combler pour doubler la suivante. Les niveaux longs et rapides rapportent davantage.
+
+Le classement est enregistré dans le navigateur du grand écran : il survit aux rechargements, mais il n'est pas partagé entre plusieurs écrans, et effacer les données du site le remet à zéro.
 
 ## Les gestes
 

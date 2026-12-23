@@ -7,6 +7,8 @@ import { Juge, Interimaire, JugeVirage, pencheur, POINTS, SEUIL } from "./juge.j
 import { Sono, rendreMorceau } from "./musique.js";
 import { Scene3D } from "./scene.js";
 import { Plan } from "./plan.js";
+import { inscrire } from "./machine.js";
+import { classement, crediter, place, distance, relance, rangTexte, nettoyer } from "./classement.js";
 
 const $ = (s) => document.querySelector("#ecran " + s);
 const nombre = (n) => Math.round(n).toLocaleString("fr-FR");
@@ -16,6 +18,7 @@ const E = {
   joueurs: new Map(), // identité → joueur
   liens: new Map(), // lien réseau → identité
   clavier: false,
+  entreprise: "",
 };
 let salle, sono, scene, plan, partie = null, dernier = 0;
 
@@ -54,7 +57,15 @@ export async function demarrer() {
     repos = setTimeout(() => $("#quitter").classList.remove("vu"), 1800);
   });
   ecouterClavier();
+  const champ = $("#entreprise");
+  champ.oninput = () => nommer(champ.value);
+  champ.onchange = champ.onblur = () => (champ.value = E.entreprise);
+  champ.onkeydown = (e) => e.key === "Enter" && champ.blur();
+  try {
+    nommer(sessionStorage.getItem("bh-entreprise"));
+  } catch {}
   choisir(0);
+  afficherClassement();
   vue("accueil");
   requestAnimationFrame(boucle);
   salle = await ouvrirSalle({ arrivee: () => {}, depart: partir, message: recevoir, etat: etatSalle, code: afficherCode });
@@ -67,6 +78,52 @@ function vue(v) {
   scene.cadrer(...(v === "accueil" ? [innerWidth > 1050 ? 0.05 : 0.14, 0.05] : v === "jeu" ? [0, 0.07] : [0.18, 0]));
 }
 addEventListener("resize", () => scene && vue(document.getElementById("ecran").dataset.vue));
+
+/* ------------------------------------------------------------ entreprise */
+
+/** Nom choisi par le chef de chantier : peint sur le train, crédité des mètres bourrés. */
+function nommer(nom) {
+  if (E.phase === "jeu" || E.phase === "chargement") return;
+  const n = nettoyer(nom);
+  if (n === E.entreprise) return;
+  E.entreprise = n;
+  try {
+    sessionStorage.setItem("bh-entreprise", n);
+  } catch {}
+  inscrire(n);
+  if (document.activeElement !== $("#entreprise")) $("#entreprise").value = n;
+  afficherClassement();
+  actualiser();
+}
+
+/** Les cinq premières, plus la nôtre si elle est plus loin. */
+function afficherClassement() {
+  const tout = classement(),
+    nous = place(E.entreprise)?.id;
+  for (const ol of document.querySelectorAll("#ecran .palmares")) {
+    const lignes = tout.map((e, i) => [e, i]).filter(([e, i]) => i < 5 || e.id === nous);
+    ol.replaceChildren(
+      ...lignes.map(([e, i]) => {
+        const li = document.createElement("li");
+        if (e.id === nous) li.className = "nous";
+        for (const t of [rangTexte(i + 1), e.nom, distance(e.metres)]) li.append(Object.assign(document.createElement("span"), { textContent: t }));
+        return li;
+      }),
+    );
+  }
+  $("#classement").classList.toggle("vide", !tout.length);
+}
+
+/** Mètres de voie parcourus depuis le premier temps. */
+const metresBourres = (p) => p.niv.foulee * Math.max(0, Math.min(p.niv.battements, p.niv.battement(p.casse ? p.arret : maintenant())));
+
+/** Une seule fois par chantier, qu'il soit mené au bout, cassé ou abandonné. */
+function compter(p) {
+  if (p.metres != null) return;
+  p.metres = Math.round(metresBourres(p));
+  crediter(p.entreprise, p.metres);
+  afficherClassement();
+}
 
 /* ---------------------------------------------------------------- salle */
 
@@ -144,6 +201,7 @@ function recevoir(lien, m) {
   }
   if (m.t === "chef" && j.chef) {
     if (m.a === "niveau") choisir(m.v | 0);
+    if (m.a === "entreprise") nommer(m.v);
     if (m.a === "lancer") lancer();
     if (m.a === "suivant") choisir(E.niveau + 1), lancer();
     if (m.a === "salon") auSalon();
@@ -202,11 +260,11 @@ function actualiser() {
     );
   }
   const n = presents().filter((j) => !j.bot).length;
-  $("#demarrer").disabled = E.phase === "chargement" || !n;
+  $("#demarrer").disabled = E.phase === "chargement" || !n || !E.entreprise;
   $("#demarrer").textContent = E.phase === "chargement" ? "Chauffe du moteur…" : "Lancer le chantier";
-  $("#aide-lancement").textContent = E.muet ? "Cliquez une fois sur cet écran : le navigateur attend un geste ici pour ouvrir le son." : !n ? "Il faut au moins un téléphone, ou le clavier, pour démarrer." : n === 1 ? "Seul ? Un intérimaire tiendra l’autre file." : "";
+  $("#aide-lancement").textContent = E.muet ? "Cliquez une fois sur cet écran : le navigateur attend un geste ici pour ouvrir le son." : !n ? "Il faut au moins un téléphone, ou le clavier, pour démarrer." : !E.entreprise ? "Nommez votre entreprise : sur le téléphone du chef de chantier, ou ci-dessus." : n === 1 ? "Seul ? Un intérimaire tiendra l’autre file." : "";
   $("#suivant-ecran").hidden = E.niveau >= NIVEAUX.length - 1;
-  salle?.diffuser({ t: "salon", n, niveau: E.niveau, phase: E.phase, muet: !!E.muet });
+  salle?.diffuser({ t: "salon", n, niveau: E.niveau, phase: E.phase, muet: !!E.muet, entreprise: E.entreprise });
 }
 
 function choisir(i) {
@@ -244,7 +302,7 @@ addEventListener("pointerdown", () => scene && allumerSon());
 addEventListener("keydown", () => scene && allumerSon());
 
 async function lancer() {
-  if (E.phase === "chargement" || E.phase === "jeu" || !presents().some((j) => !j.bot)) return;
+  if (E.phase === "chargement" || E.phase === "jeu" || !E.entreprise || !presents().some((j) => !j.bot)) return;
   if (!(await allumerSon())) {
     E.muet = true;
     return actualiser();
@@ -260,6 +318,7 @@ async function lancer() {
   const debut = sono.jouer(tampon, 3.4);
   partie = {
     id: Math.random().toString(36).slice(2, 8),
+    entreprise: E.entreprise,
     niv,
     debut,
     score: 0,
@@ -518,6 +577,7 @@ const maintenant = () => (performance.now() - partie.debut) / 1000;
 
 function casser() {
   partie.casse = true;
+  partie.arret = maintenant();
   sono.caler();
   sono.bruit("casse", { v: 1, vitesse: 0.7 });
   scene.effondrement();
@@ -550,6 +610,10 @@ function bilan() {
       n = g.reduce((a, b) => a + b, 0);
     return { g, p: n ? (g[3] * 100 + g[2] * 70 + g[1] * 40) / n / 100 : 0 };
   };
+  compter(p);
+  const societe = place(p.entreprise);
+  $("#b-distance").textContent = societe ? `${p.entreprise} : +${distance(p.metres)}, ${distance(societe.metres)} au compteur.` : "";
+  $("#b-relance").textContent = societe ? relance(societe) : "";
   const tout = precision(tous).p,
     m = p.casse ? MENTIONS[0] : MENTIONS.findLast(([s]) => tout >= Math.max(0, s) && s > 0) || MENTIONS[1];
   $("#b-niveau").textContent = p.niv.nom + (p.casse ? `, interrompu après ${clos} coups sur ${p.niv.tout.length}` : "");
@@ -579,7 +643,7 @@ function bilan() {
   $("#b-pertes").replaceChildren(
     ...(compte.size ? [...compte].slice(0, 8).map(([x, n]) => x + (n > 1 ? " ×" + n : "")) : ["Rien. Pas même un boulon."]).map((t) => Object.assign(document.createElement("li"), { textContent: t })),
   );
-  rang.forEach((j, i) => envoyer(j, { t: "fin", mention: m[1], points: Math.round(j.stats.points), rang: i + 1, sur: rang.length, g: j.stats.g, suite: E.niveau < NIVEAUX.length - 1 }));
+  rang.forEach((j, i) => envoyer(j, { t: "fin", mention: m[1], points: Math.round(j.stats.points), rang: i + 1, sur: rang.length, g: j.stats.g, suite: E.niveau < NIVEAUX.length - 1, societe: societe && { nom: p.entreprise, gain: p.metres, total: societe.metres, rang: societe.rang, sur: societe.sur, relance: relance(societe) } }));
   partie = null;
   E.phase = "fin";
   sono.stop(0.6);
@@ -591,6 +655,8 @@ function bilan() {
 function auSalon() {
   if (E.phase === "chargement") return;
   sono?.stop(0.3);
+  // Chantier arrêté en route : les mètres déjà bourrés restent acquis.
+  if (partie) compter(partie);
   partie = null;
   E.phase = "salon";
   for (const [id, j] of E.joueurs) if (j.absent || j.bot) E.joueurs.delete(id);

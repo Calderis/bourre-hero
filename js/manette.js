@@ -4,6 +4,7 @@ import { rejoindreSalle, Horloge, dansArtefact } from "./reseau.js";
 import { Juge, Interimaire, JugeVirage, pencheur, SEUIL } from "./juge.js";
 import { Inclinometre } from "./inclinaison.js";
 import { Piste } from "./piste.js";
+import { distance, rangTexte, nettoyer } from "./classement.js";
 
 const $ = (s) => document.querySelector("#manette " + s);
 const memo = {
@@ -22,6 +23,7 @@ const identite = (() => {
 })();
 const PRENOMS = ["Momo", "Lulu", "Dédé", "Zaza", "Kiki", "Jojo", "Titi", "Nono", "Fifi", "Gégé", "Mimi", "Bébert"];
 
+let entreprise = "", frappeNom;
 let lien, horloge, piste, code, robot, prenom = "", partie = null, juge = null, interim = null, moi = { file: null, chef: false }, biais = 0, ecarts = [];
 let virages = null, pencheAuto = null;
 const incl = new Inclinometre();
@@ -38,7 +40,18 @@ export function demarrer(codeUrl, mode) {
   });
   $("#changer").onclick = () => lien.envoyer({ t: "changer" });
   $("#secousse-active").onclick = activerSecousse;
-  $("#lancer").onclick = () => lien.envoyer({ t: "chef", a: "lancer" });
+  $("#lancer").onclick = () => {
+    envoyerSociete();
+    lien.envoyer({ t: "chef", a: "lancer" });
+  };
+  // Le nom s'écrit sur le train pendant qu'on le tape.
+  $("#societe").oninput = () => {
+    $("#lancer").disabled = !nettoyer($("#societe").value);
+    clearTimeout(frappeNom);
+    frappeNom = setTimeout(envoyerSociete, 350);
+  };
+  $("#societe").onchange = envoyerSociete;
+  $("#societe").onkeydown = (e) => e.key === "Enter" && e.target.blur();
   $("#rejouer").onclick = () => lien.envoyer({ t: "chef", a: "lancer" });
   $("#suivant").onclick = () => lien.envoyer({ t: "chef", a: "suivant" });
   $("#salon-retour").onclick = () => lien.envoyer({ t: "chef", a: "salon" });
@@ -59,6 +72,13 @@ export function demarrer(codeUrl, mode) {
   $("#entree button").disabled = false;
   // Page rechargée en cours de chantier : on reprend son poste sans rien demander.
   if (robot || memo.poste() === code) embaucher();
+}
+
+function envoyerSociete() {
+  clearTimeout(frappeNom);
+  const n = nettoyer($("#societe").value);
+  if (n) memo.ecrire("societe", n);
+  lien.envoyer({ t: "chef", a: "entreprise", v: n });
 }
 
 function vue(nom) {
@@ -129,11 +149,14 @@ function recevoir(m) {
   if (m.t === "salon") {
     $("#equipage").textContent = m.n + (m.n > 1 ? " joueurs sur le chantier" : " joueur sur le chantier");
     [...$("#niveaux").children].forEach((b, i) => b.setAttribute("aria-pressed", i === m.niveau));
-    $("#lancer").disabled = m.phase === "chargement";
+    entreprise = m.entreprise || "";
+    // Le champ du chef suit l'écran, sauf pendant qu'il y écrit ; vide, il propose le dernier nom utilisé.
+    if (document.activeElement !== $("#societe")) $("#societe").value = entreprise || memo.lire("societe");
+    $("#lancer").disabled = m.phase === "chargement" || !nettoyer($("#societe").value);
     // Le navigateur du grand écran n'ouvre le son qu'après un clic sur sa propre page.
     $("#avis-son").hidden = !m.muet;
     $("#lancer").textContent = m.phase === "chargement" ? "Chauffe du moteur…" : "Lancer le chantier";
-    $("#attente").textContent = "Prochain chantier : " + NIVEAUX[m.niveau].nom + ". Le chef de chantier lance la partie.";
+    $("#attente").textContent = (entreprise ? entreprise + ". " : "") + "Prochain chantier : " + NIVEAUX[m.niveau].nom + ". Le chef de chantier lance la partie.";
     if (m.phase === "salon" && partie) finirPartie();
     if (m.phase === "salon") vue("salon");
   }
@@ -201,6 +224,8 @@ function resultat(m) {
       return d;
     }),
   );
+  const s = m.societe;
+  $("#fin-societe").textContent = s ? `${s.nom} : +${distance(s.gain)}, ${distance(s.total)} au total, ${rangTexte(s.rang)} sur ${s.sur}. ${s.relance}` : "";
   $("#suivant").hidden = !m.suite;
   vue("fin");
 }
