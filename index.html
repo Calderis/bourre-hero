@@ -26,12 +26,19 @@
           <p id="slogan">Le premier jeu de rythme homologué chantier.</p>
         </header>
         <div id="niveaux-ecran" role="group" aria-label="Choix du niveau"></div>
+        <input id="entreprise" maxlength="24" autocomplete="off" spellcheck="false" aria-label="Nom de votre entreprise" placeholder="Nom de votre entreprise" />
         <div id="actions">
           <button id="demarrer" class="principal" disabled>Lancer le chantier</button>
           <button id="clavier" class="secondaire" aria-pressed="false">Jouer au clavier</button>
         </div>
         <p id="aide-lancement"></p>
       </section>
+
+      <aside id="classement" class="vide">
+        <h2>Les plus gros bourreurs</h2>
+        <ol class="palmares"></ol>
+        <p>Chaque chantier ajoute ses kilomètres.</p>
+      </aside>
 
       <aside id="embauche">
         <h2>Scannez, vous êtes embauché</h2>
@@ -70,6 +77,11 @@
         <h2 id="b-mention"></h2>
         <p id="b-phrase"></p>
         <p id="b-score"><strong></strong> points</p>
+        <div id="b-societe">
+          <p id="b-distance"></p>
+          <p id="b-relance"></p>
+          <ol class="palmares"></ol>
+        </div>
         <table id="b-equipes"><thead><tr><th></th><th>Précision</th><th>Parfaits</th><th>Ratés</th></tr></thead><tbody></tbody></table>
         <div id="b-colonnes">
           <div><h3>Compagnons du mois</h3><ol id="b-podium"></ol></div>
@@ -105,6 +117,9 @@
           <button id="changer" class="secondaire" type="button">Changer de côté</button>
         </header>
         <div id="chef">
+          <label id="champ-societe">Nom de votre entreprise
+            <input id="societe" maxlength="24" autocomplete="organization" spellcheck="false" enterkeyhint="done" placeholder="Il ira sur le train" />
+          </label>
           <div id="niveaux" role="group" aria-label="Choix du niveau"></div>
           <button id="lancer" class="principal" type="button">Lancer le chantier</button>
           <p id="avis-son" role="status" hidden>Cliquez une fois sur le grand écran pour y ouvrir le son, puis relancez.</p>
@@ -131,6 +146,7 @@
         <p id="fin-points"><strong id="fin-score">0</strong> points</p>
         <p id="fin-rang"></p>
         <dl id="fin-detail"></dl>
+        <p id="fin-societe"></p>
         <div id="fin-chef">
           <button id="rejouer" class="principal" type="button">Recommencer</button>
           <button id="suivant" class="secondaire" type="button">Chantier suivant</button>

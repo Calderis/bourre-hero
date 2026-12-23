@@ -18,7 +18,8 @@
 #niveaux-ecran [aria-pressed="true"], #niveaux-ecran [aria-pressed="true"]:hover { background: var(--papier); color: var(--encre); }
 #niveaux-ecran [aria-pressed="true"] i u { background: #0002; }
 #niveaux-ecran [aria-pressed="true"] i u.oui { background: var(--orange); }
-#actions { margin-top: auto; display: grid; gap: 10px; }
+#entreprise { margin-top: auto; flex: none; width: 100%; height: 44px; padding: 0 12px; border: 0; background: var(--papier); color: var(--encre); font: 700 24px/1 var(--etroit); }
+#actions { display: grid; gap: 10px; }
 #aide-lancement { font-size: 16px; min-height: 2.8em; }
 
 #embauche { position: absolute; right: var(--marge); top: var(--marge); width: clamp(220px, 19vw, 300px); padding: 16px; background: var(--papier); border: 2px solid var(--encre); }
@@ -42,13 +43,22 @@
 #equipes li.vide { background: none; color: #555; padding-left: 0; font: 400 16px/1.4 Barlow, sans-serif; }
 #equipes li.bouge { animation: bouge 0.3s; }
 @keyframes bouge { 40% { transform: translateY(-7px); } }
-#touches { position: absolute; margin: 0; left: calc(clamp(330px, 29vw, 480px) + var(--marge)); top: var(--marge); padding: 12px 16px; background: var(--encre); color: #fff; font: 600 17px/1.5 var(--etroit); }
+#touches { position: absolute; margin: 0; left: calc(clamp(330px, 29vw, 480px) + var(--marge)); bottom: calc(var(--marge) + 26vh); padding: 12px 16px; background: var(--encre); color: #fff; font: 600 17px/1.5 var(--etroit); }
+
+/* Classement des entreprises */
+#classement { position: absolute; left: calc(clamp(330px, 29vw, 480px) + var(--marge)); top: var(--marge); width: clamp(250px, 24vw, 370px); padding: 12px 14px; background: var(--papier); border: 2px solid var(--encre); }
+#classement.vide { display: none; }
+#classement h2 { font: 700 24px/1.05 var(--etroit); margin-bottom: 6px; }
+#classement p { font-size: 14px; margin-top: 6px; }
+.palmares li { display: grid; grid-template-columns: 2.4em 1fr auto; gap: 8px; padding: 3px 6px; font: 600 19px/1.25 var(--etroit); font-variant-numeric: tabular-nums; }
+.palmares li span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palmares li.nous { background: var(--jaune); }
 
 /* En partie */
 #hud, #bilan, #quitter { display: none; }
 #ecran[data-vue="jeu"] #hud, #ecran[data-vue="bilan"] #bilan { display: block; }
 #ecran[data-vue="jeu"] #quitter { display: block; }
-#ecran:not([data-vue="accueil"]) :is(#accueil, #embauche, #equipes, #touches) { display: none; }
+#ecran:not([data-vue="accueil"]) :is(#accueil, #embauche, #equipes, #touches, #classement) { display: none; }
 #hud { position: absolute; inset: 0; pointer-events: none; }
 #cartouche { position: absolute; left: var(--marge); top: var(--marge); min-width: 250px; display: grid; grid-template-columns: 1fr auto; background: var(--papier); border: 2px solid var(--encre); }
 #cartouche p { padding: 6px 14px; }
@@ -90,6 +100,9 @@
 #b-phrase { font-size: 18px; max-width: 46ch; }
 #b-score { margin: 14px 0; font: 600 26px/1 var(--etroit); }
 #b-score strong { font-size: 62px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#b-societe { margin: 0 0 14px; padding: 10px 0; border-top: 2px solid var(--encre); }
+#b-distance { font: 700 24px/1.2 var(--etroit); }
+#b-relance { font-size: 17px; margin-bottom: 6px; }
 #b-equipes { width: 100%; border-collapse: collapse; font: 600 20px/1.2 var(--etroit); font-variant-numeric: tabular-nums; }
 #b-equipes :is(th, td) { padding: 7px 8px; border-top: 2px solid var(--encre); text-align: right; }
 #b-equipes :is(th, td):first-child { text-align: left; }
@@ -102,3 +115,5 @@
 /* Petite fenêtre : les équipes se rangent à gauche du panneau d'embauche au lieu de passer dessous */
 @media (max-width: 1050px), (max-height: 680px) { #equipes { right: calc(var(--marge) + clamp(220px, 19vw, 300px) + 12px); grid-template-columns: 1fr; } #equipes section { min-height: 0; } #equipes ul { max-height: 13vh; } #adresse label { font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { #annonce.vu, #pertes p, #j-etat { animation-duration: 3s; } }
+/* Écran bas : les deux boutons côte à côte, pour que le nom de l'entreprise tienne sans défiler */
+@media (max-height: 880px) { #actions { grid-template-columns: 3fr 2fr; } #actions button { padding-inline: 10px; } #actions .principal { font-size: 24px; } #slogan { display: none; } #accueil header { height: calc(clamp(205px, 31vh, 330px) - var(--marge) - 20px); } #accueil { background-position-y: calc(clamp(205px, 31vh, 330px) - 20px); } }
