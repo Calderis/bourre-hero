@@ -60,7 +60,10 @@ export async function demarrer() {
   const champ = $("#entreprise");
   champ.oninput = () => nommer(champ.value);
   champ.onchange = champ.onblur = () => (champ.value = E.entreprise);
-  champ.onkeydown = (e) => e.key === "Enter" && champ.blur();
+  // Accolades obligatoires : un gestionnaire « on… » qui renvoie false annule la frappe.
+  champ.onkeydown = (e) => {
+    if (e.key === "Enter") champ.blur();
+  };
   try {
     nommer(sessionStorage.getItem("bh-entreprise"));
   } catch {}

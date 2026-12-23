@@ -51,7 +51,10 @@ export function demarrer(codeUrl, mode) {
     frappeNom = setTimeout(envoyerSociete, 350);
   };
   $("#societe").onchange = envoyerSociete;
-  $("#societe").onkeydown = (e) => e.key === "Enter" && e.target.blur();
+  // Accolades obligatoires : un gestionnaire « on… » qui renvoie false annule la frappe.
+  $("#societe").onkeydown = (e) => {
+    if (e.key === "Enter") e.target.blur();
+  };
   $("#rejouer").onclick = () => lien.envoyer({ t: "chef", a: "lancer" });
   $("#suivant").onclick = () => lien.envoyer({ t: "chef", a: "suivant" });
   $("#salon-retour").onclick = () => lien.envoyer({ t: "chef", a: "salon" });
