@@ -1,0 +1,56 @@
+#manette { position: fixed; inset: 0; background: var(--orange); color: #fff; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#manette > section, #manette > form { position: absolute; inset: 0; display: none; padding: max(18px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); overflow-y: auto; }
+#manette[data-vue="entree"] #entree, #manette[data-vue="salon"] #salon, #manette[data-vue="fin"] #fin { display: flex; flex-direction: column; }
+#manette[data-vue="jeu"] #jeu { display: block; padding: 0; overflow: hidden; }
+
+#entree { justify-content: center; gap: 8px; }
+#entree h1 { font-size: clamp(84px, 30vw, 150px); margin: 0 0 22px; }
+#entree label { font: 600 20px/1.2 var(--etroit); margin-top: 8px; }
+#entree input { width: 100%; height: 58px; padding: 0 16px; border: 0; background: var(--papier); color: var(--encre); font: 700 28px/1 var(--etroit); }
+#code { text-transform: uppercase; letter-spacing: 0.3em; }
+#entree .principal { margin-top: 18px; width: 100%; }
+#avis { min-height: 3em; font-weight: 600; }
+
+#salon { gap: 14px; }
+#salon header { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: start; }
+#poste-nom { font: 600 21px/1.2 var(--etroit); }
+#poste-file { grid-column: 1; font: 900 58px/0.95 var(--marque); }
+#poste-role { grid-column: 1 / 3; margin-top: 12px; }
+#changer { grid-column: 2; grid-row: 1 / 3; }
+#chef { display: grid; gap: 10px; }
+#niveaux { display: grid; background: var(--orange-fonce); }
+#niveaux button { display: grid; grid-template-columns: auto 1fr; gap: 0 12px; align-items: baseline; text-align: left; min-height: 46px; padding: 8px 14px; border-top: 2px solid var(--orange); }
+#niveaux b { font: 700 21px/1.15 var(--etroit); }
+#niveaux span { font-size: 15px; opacity: 0.9; text-align: right; }
+#niveaux [aria-pressed="true"] { background: var(--papier); color: var(--encre); }
+#attente, #avis-son { font-weight: 600; }
+#geste { position: relative; flex: 1 0 150px; display: grid; place-content: center; text-align: center; gap: 6px; padding: 16px; background: var(--encre); }
+#geste strong { font: 700 34px/1.05 var(--etroit); }
+#geste.vu strong { animation: coup 0.35s; }
+#geste[data-geste="tape"] strong { color: #ff7a45; }
+#geste[data-geste="double"] strong { color: #f2b90f; }
+#geste[data-geste="long"] strong { color: #62b1f5; }
+#geste[data-geste="glisse"] strong { color: #46d389; }
+#geste[data-geste="secoue"] strong { color: #c49bf5; }
+@keyframes coup { 0% { transform: scale(1.35); } 100% { transform: none; } }
+#equipage { text-align: center; font: 600 19px/1.2 var(--etroit); }
+
+#pave { position: absolute; inset: 0; touch-action: none; display: none; }
+#manette[data-vue="salon"] #pave, #manette[data-vue="jeu"] #pave { display: block; }
+#piste { width: 100%; height: 100%; display: block; }
+#arreter { position: absolute; z-index: 2; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); color: #fff; background: #0006; }
+
+#fin { justify-content: center; gap: 10px; }
+#fin > p:first-child { font: 600 22px/1.2 var(--etroit); }
+#fin-mention { font: 900 clamp(50px, 17vw, 84px)/0.9 var(--marque); }
+#fin-points { font: 600 24px/1 var(--etroit); }
+#fin-score { font-size: 56px; font-weight: 700; }
+#fin-rang { font: 700 26px/1.1 var(--etroit); color: #ffe08a; }
+#fin-detail { display: grid; grid-template-columns: repeat(4, 1fr); margin: 10px 0 16px; background: var(--orange-fonce); }
+#fin-detail div { padding: 10px 6px; text-align: center; }
+#fin-detail dt { font-size: 15px; }
+#fin-detail dd { font: 700 30px/1.1 var(--etroit); }
+#fin-chef { display: grid; gap: 10px; }
+#coupure { position: absolute; z-index: 9; left: 0; right: 0; bottom: 0; padding: 14px 20px max(14px, env(safe-area-inset-bottom)); background: var(--rouge); font-weight: 600; text-align: center; }
+@media (max-height: 640px) { #geste { flex-basis: 110px; } #poste-role, #niveaux span { display: none; } #niveaux button { min-height: 40px; padding: 5px 14px; } }
+@media (orientation: landscape) and (max-height: 480px) { #entree h1 { font-size: 64px; margin-bottom: 6px; } #entree h1 br { display: none; } }

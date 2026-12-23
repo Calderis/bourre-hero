@@ -1,0 +1,36 @@
+@font-face { font-family: "Big Shoulders Stencil"; font-weight: 800; src: url(../polices/big-shoulders-stencil-display-latin-800-normal.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: "Big Shoulders Stencil"; font-weight: 900; src: url(../polices/big-shoulders-stencil-display-latin-900-normal.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url(../polices/barlow-condensed-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url(../polices/barlow-condensed-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 400; src: url(../polices/barlow-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 600; src: url(../polices/barlow-latin-600-normal.woff2) format("woff2"); }
+
+:root {
+  --encre: #1f2427;
+  --papier: #f6f7f5;
+  --orange: #dd450e;
+  --orange-fonce: #b5350a;
+  --jaune: #f2b90f;
+  --rouge: #c3221c;
+  --vert: #178a4b;
+  --marque: "Big Shoulders Stencil", "Arial Narrow", Impact, sans-serif;
+  --etroit: "Barlow Condensed", "Arial Narrow", sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--encre); }
+body { font: 17px/1.4 Barlow, "Helvetica Neue", Arial, sans-serif; color: var(--encre); -webkit-text-size-adjust: 100%; }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1 { font: 900 100px/0.82 var(--marque); letter-spacing: -0.01em; }
+button, input { font: inherit; color: inherit; border-radius: 0; }
+button { border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, input:focus-visible { outline: 4px solid var(--jaune); outline-offset: 2px; }
+button:disabled { opacity: 0.55; cursor: default; }
+.principal { min-height: 58px; padding: 8px 26px; background: var(--jaune); color: var(--encre); font: 700 27px/1 var(--etroit); }
+.principal:hover:not(:disabled) { background: #ffcf3a; }
+.principal:active:not(:disabled) { transform: translateY(2px); }
+.secondaire { min-height: 48px; padding: 8px 18px; border: 2px solid currentColor; font: 600 20px/1.1 var(--etroit); }
+.secondaire:hover { background: #0002; }
+.discret { min-height: 44px; padding: 6px 14px; font: 600 17px/1 var(--etroit); }
