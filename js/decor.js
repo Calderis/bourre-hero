@@ -11,8 +11,16 @@ export const AMBIANCES = {
   directeur: { zenith: "#2a0a18", horizon: "#ff6d2a", sol: "#5b3a2c", soleil: [0.85, 0.24, 0.45], lumiere: "#ff9a5a", force: 3, ciel: "#b06a7a", terre: "#4a2420", amb: 0.85, env: 0.28, brume: [40, 220], halo: 0.5, seuil: 0.85, lampes: "#ffd0a0", etoiles: 0.35, nuages: 0.8, expo: 1.05, projecteurs: 0.3 },
 };
 
+/* Virage : une seule fonction courbe tout le décor autour de la machine (x = 17), en parabole puis en ligne droite,
+   et donne son dévers à la voie (rail extérieur plus haut). */
+const D_COURBE = "uniform float uCourbe;";
+export const COURBE = "{ p.y-=uCourbe*20.*p.z*(1.-smoothstep(1.7,3.,abs(p.z))); float c=p.x-17.; p.z+=uCourbe*7200.*(sqrt(1.+c*c/3600.)-1.); }";
+
 /** Injecte une déformation GLSL en coordonnées monde dans un matériau standard (ou de profondeur). */
 export function deformer(mat, uniformes, declarations, corps) {
+  declarations += D_COURBE;
+  corps += COURBE;
+  mat.userData.courbe = true;
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniformes);
     s.vertexShader = s.vertexShader
@@ -93,7 +101,8 @@ export class Decor {
   constructor(scene, rendu) {
     this.scene = scene;
     this.dist = 0;
-    this.uVoie = { uDefaut: { value: 0 }, uDist: { value: 0 } };
+    this.uCourbe = { value: 0 };
+    this.uVoie = { uDefaut: { value: 0 }, uDist: { value: 0 }, uCourbe: this.uCourbe };
     this.ciel();
     this.lumieres(rendu);
     this.voie();
@@ -144,7 +153,11 @@ export class Decor {
       if (Math.abs(Math.sin(a)) < 0.16) continue;
       b.rocher("#6f7f6a", Math.cos(a) * r, -8, Math.sin(a) * r, 26 + Math.random() * 30, 0.55 + Math.random() * 0.5);
     }
-    this.collines = new THREE.Mesh(b.geo(), MAT_PEINT);
+    // Les collines ne se courbent pas : elles tournent autour de la machine.
+    const m2 = MAT_PEINT.clone();
+    m2.userData.courbe = true;
+    this.collines = new THREE.Mesh(b.geo(), m2);
+    this.cap = 0;
     this.collines.position.x = 17;
     this.scene.add(this.collines);
   }
@@ -248,7 +261,7 @@ export class Decor {
     this.scene.add(sol);
     // Caténaire
     const fils = new Bati();
-    fils.cyl("#4a4f52", [-150, 5.6, 0], [260, 5.6, 0], 0.012, 0.012, 4).cyl("#4a4f52", [-150, 6.8, 0], [260, 6.8, 0], 0.014, 0.014, 4);
+    for (let x = -150; x < 260; x += 10) fils.cyl("#4a4f52", [x, 5.6, 0], [x + 10, 5.6, 0], 0.012, 0.012, 4).cyl("#4a4f52", [x, 6.8, 0], [x + 10, 6.8, 0], 0.014, 0.014, 4);
     this.scene.add(new THREE.Mesh(fils.geo(), MAT_PEINT));
   }
 
@@ -263,7 +276,7 @@ export class Decor {
       // Poteau caténaire
       b.boite("#8d9699", 4, 3, -3.7, 0.24, 7.6, 0.24).cyl("#8d9699", [4, 6.6, -3.7], [4, 6.8, 0], 0.045).cyl("#8d9699", [4, 5.2, -3.7], [4, 6.7, -0.5], 0.035).cyl("#8d9699", [4, 5.6, -3.6], [4, 5.62, 0.1], 0.03).boite("#6b7274", 4, -0.5, -3.7, 0.7, 0.4, 0.7);
       // Piste de chantier, côté droit
-      b.boite("#8f8674", 30, -0.6, 8.4, 60, 0.06, 4.6);
+      for (let x = 2.5; x < 60; x += 5) b.boite("#8f8674", x, -0.6, 8.4, 5, 0.06, 4.6);
       for (let x = 2; x < 60; x += 6) {
         b.cyl("#e8501a", [x, -0.57, 5.4], [x, 0.05, 5.4], 0.17, 0.03, 10).boite("#e8501a", x, -0.56, 5.4, 0.42, 0.04, 0.42).cyl("#f4f4ee", [x, -0.36, 5.4], [x, -0.2, 5.4], 0.12, 0.085, 10);
       }
@@ -336,6 +349,20 @@ export class Decor {
     this.S = new THREE.Vector3(1, 1, 1);
   }
 
+  /** Soumet au virage tout ce qui ne l'est pas encore (le sol, uni, et le ciel restent droits). */
+  courber(racine) {
+    this.ombre ||= deformer(new THREE.MeshDepthMaterial(), { uCourbe: this.uCourbe }, "", "");
+    racine.traverse((o) => {
+      if (!o.material || o.material === this.matSol) return;
+      for (const m of [].concat(o.material)) {
+        if (m.isShaderMaterial || m.isPointsMaterial) return;
+        if (!m.userData.courbe) deformer(m, { uCourbe: this.uCourbe }, "", ""), (m.needsUpdate = true);
+      }
+      if (o.castShadow && !o.customDepthMaterial) o.customDepthMaterial = this.ombre;
+      o.frustumCulled = false;
+    });
+  }
+
   pluie() {
     const n = 1500,
       p = new Float32Array(n * 6),
@@ -404,7 +431,8 @@ export class Decor {
     this.uCiel.eclair.value *= Math.exp(-dt * 7);
     this.uPluie.temps.value += dt;
     this.uPluie.vent.value = 3 + vitesse * 1.2;
-    this.collines.rotation.y = dist * 0.00004;
+    this.cap += 2 * this.uCourbe.value * vitesse * dt;
+    this.collines.rotation.y = dist * 0.00004 + this.cap;
     for (const p of this.places) {
       const x = mod(p.x - dist, LONG) - 120,
         s = Math.abs(Math.sin((phase + p.d) * Math.PI)) * (0.05 + 0.55 * liesse * (0.6 + p.r * 0.6));

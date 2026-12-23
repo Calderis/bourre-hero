@@ -1,5 +1,5 @@
 // Bandeau du bas : la voie vue de dessus, façon plan de chantier. Rail gauche en haut, rail droit en bas.
-import { COULEURS, ENCRE, picto } from "./dessin.js";
+import { COULEURS, ENCRE, picto, chevrons } from "./dessin.js";
 
 export class Plan {
   constructor(canvas) {
@@ -51,6 +51,32 @@ export class Plan {
       g.fillStyle = "#1f2427";
       g.fillRect(0, y - 4, W, 2);
       g.fillRect(0, y + 2, W, 2);
+    }
+    // Virages : ruban de balises entre les deux files
+    for (const v of niv.virages) {
+      if (v.b > b + 10 || v.b + v.l < b - 3) continue;
+      const a = X(v.b),
+        l = X(v.b + v.l) - a,
+        h = H * 0.12,
+        y = H * 0.52,
+        texte = v.sens < 0 ? "PENCHEZ À GAUCHE" : "PENCHEZ À DROITE";
+      g.fillStyle = "#1f2427";
+      g.fillRect(a, y - h / 2, l, h);
+      g.save();
+      g.beginPath();
+      g.rect(a, y - h / 2, l, h);
+      g.clip();
+      g.font = `700 ${h * 0.82}px "Barlow Condensed", sans-serif`;
+      g.textAlign = "left";
+      g.textBaseline = "middle";
+      const lt = g.measureText(texte).width;
+      for (let x = a + 14; x < a + l; x += lt + h * 5.4) {
+        chevrons(g, x + h * 1.5, y, h * 0.6, v.sens, 4, "#f2b90f", ms / 600);
+        g.fillStyle = "#fff";
+        g.fillText(texte, x + h * 3.6, y + 1);
+      }
+      g.restore();
+      g.textBaseline = "alphabetic";
     }
     // Zone de bourrage
     g.fillStyle = "#1f242714";

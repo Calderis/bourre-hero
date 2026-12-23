@@ -8,6 +8,27 @@ export const COULEURS = {
 };
 export const ENCRE = { t: "#1b0d06", d: "#231a02", h: "#04172a", g: "#04200f", s: "#170630" };
 
+/** Chevrons de balise de virage, pointés vers `sens`, centrés en (x, y). */
+export function chevrons(g, x, y, h, sens, n, couleur, phase = 0) {
+  const l = h * 0.34,
+    pas = h * 0.62;
+  g.fillStyle = couleur;
+  const alpha = g.globalAlpha;
+  for (let i = 0; i < n; i++) {
+    const c = x + sens * (i - (n - 1) / 2) * pas;
+    g.globalAlpha = alpha * (0.35 + 0.65 * Math.max(0, Math.cos((phase - i / n) * Math.PI * 2)));
+    g.beginPath();
+    g.moveTo(c - sens * l, y - h / 2);
+    g.lineTo(c, y - h / 2);
+    g.lineTo(c + sens * l, y);
+    g.lineTo(c, y + h / 2);
+    g.lineTo(c - sens * l, y + h / 2);
+    g.lineTo(c, y);
+    g.fill();
+  }
+  g.globalAlpha = alpha;
+}
+
 /** Pictogramme centré en (x, y), dans un carré de côté c. */
 export function picto(g, n, x, y, c, couleur, phase = 0) {
   g.save();

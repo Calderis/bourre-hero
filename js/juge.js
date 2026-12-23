@@ -122,3 +122,37 @@ export class Interimaire {
     this.juge.tick(t);
   }
 }
+
+/** Inclinaison à partir de laquelle on prend le virage (11° environ). */
+export const SEUIL = 0.42;
+
+/** Virages : part du temps où le téléphone penche du bon côté, mesure par mesure. */
+export class JugeVirage {
+  constructor(niveau, file, surResultat) {
+    this.l = niveau.devers.filter((n) => n.file === file).map((n) => ({ n, tenu: 0 }));
+    this.i = 0;
+    this.avant = null;
+    this.surResultat = surResultat;
+  }
+  sauter(t) {
+    while (this.i < this.l.length && this.l[this.i].n.t < t) this.i++;
+  }
+  tick(t, penche) {
+    const dt = this.avant === null ? 0 : Math.max(0, Math.min(0.1, t - this.avant));
+    this.avant = t;
+    const x = this.l[this.i];
+    if (!x) return;
+    const { n } = x;
+    if (t > n.tj && t <= n.tf && penche * n.sens >= SEUIL) x.tenu += dt;
+    if (t < n.tf) return;
+    this.i++;
+    const p = x.tenu / (n.tf - n.tj);
+    this.surResultat({ i: n.i, note: n, grade: p > 0.8 ? 3 : p > 0.55 ? 2 : p > 0.3 ? 1 : 0, ecart: 0, raison: n.sens < 0 ? "penche à gauche" : "penche à droite" });
+  }
+}
+
+/** Inclinaison d'un intérimaire : fonction du temps, avec un oubli de temps en temps. */
+export function pencheur(niveau, file, talent = 0.9) {
+  const l = niveau.devers.filter((n) => n.file === file).map((n) => ({ n, v: Math.random() < talent + 0.04 ? n.sens * (0.75 + Math.random() * 0.25) : 0 }));
+  return (t) => l.find((x) => t >= x.n.t && t < x.n.tf)?.v || 0;
+}

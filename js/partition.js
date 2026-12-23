@@ -7,6 +7,9 @@
 //   < > glisser vers la gauche / la droite
 //   s  secouer pendant un temps et demi
 //   .  rien
+//
+// Virages : [mesure de départ, nombre de mesures, sens] (-1 à gauche, 1 à droite). Il faut pencher le téléphone
+// en plus de jouer. Jamais pendant une secousse : les deux gestes se contrediraient.
 
 const V = ["........", "........"];
 
@@ -95,6 +98,7 @@ const BRUTS = [
     niveau: 1,
     tempo: [[0, 92]],
     mesures: suite(FACILE, "v v  a1 a1 a2 a3  h1 h2 h1 h2  a2 a4 g1 g1  g2 a4 s1 a2  d1 d1 d2 a4  h3 g2 s1 a2 v"),
+    virages: [[8, 2, -1], [18, 2, 1], [21, 2, -1]],
     fenetre: 1.2,
     casse: 2.6,
     soin: 1.7,
@@ -109,6 +113,7 @@ const BRUTS = [
     // Rampe continue : le café fait effet.
     tempo: [[0, 96], [8, 96], [136, 152, "rampe"]],
     mesures: suite({ ...FACILE, ...MOYEN }, "v v  a2 b1 a4 b2  b1 b4 h1 b2  b3 b3 b0 b5  b7 b8 b9 b6  a4 b4 h2 b9  b0 b5 b7 b8  b2 g2 h3 b9  b0 a4 s1 a2 v"),
+    virages: [[6, 3, 1], [16, 2, -1], [18, 2, 1], [27, 3, -1]],
     fenetre: 1.1,
     casse: 3.2,
     soin: 1.5,
@@ -122,6 +127,7 @@ const BRUTS = [
     niveau: 3,
     tempo: [[0, 128]],
     mesures: suite(TECHNO, "v v  c1 c1 c2 c5  c3 c4 c1 c9  c6 c6 c8 c0  c2 c5 c7 v  c3 c4 c8 c9  c6 c5 c2 c0  c3 c4 c8 c7  c1 c5 c6 c9  c2 c7 c2 v"),
+    virages: [[6, 2, -1], [13, 2, 1], [20, 2, -1], [22, 2, 1], [32, 3, -1]],
     fenetre: 1,
     casse: 4.2,
     soin: 1.2,
@@ -135,6 +141,7 @@ const BRUTS = [
     niveau: 4,
     tempo: [[0, 166]],
     mesures: suite(RETARD, "v v v v  e2 e1 e9 e3  e4 e5 e2 e9  e0 e6 e1 e3  e7 v e8 v  e4 e5 e9 e1  e6 e0 e3 e2  e9 e9 e1 e3  e4 e5 e7 v  e8 v e6 e1  e9 e3 e2 e1 v"),
+    virages: [[6, 2, -1], [8, 2, 1], [14, 2, -1], [22, 2, 1], [26, 3, -1], [29, 3, 1], [40, 3, -1]],
     fenetre: 0.92,
     casse: 4.8,
     soin: 0.95,
@@ -159,6 +166,7 @@ const BRUTS = [
       { b: 152, duree: 6, type: "message", texte: "Vous finissez bien ce soir ?" },
       { b: 168, duree: 10, type: "brouillard", texte: "Économies d’énergie" },
     ],
+    virages: [[4, 2, 1], [8, 2, -1], [17, 2, 1], [22, 2, -1], [24, 2, 1], [28, 2, -1], [35, 2, -1], [42, 2, 1], [45, 2, -1]],
     fenetre: 0.82,
     casse: 6,
     soin: 0.7,
@@ -210,6 +218,7 @@ export const GESTES = {
   h: { nom: "long", ordre: "MAINTIENS", action: "Compacter le ballast" },
   g: { nom: "glisse", ordre: "GLISSE", action: "Réaligner les rails" },
   s: { nom: "secoue", ordre: "SECOUE", action: "Débloquer un bourroir" },
+  v: { nom: "penche", ordre: "PENCHE", action: "Prendre le virage" },
 };
 
 function lireMesure(texte, b0, file) {
@@ -252,7 +261,32 @@ export const NIVEAUX = BRUTS.map((n) => {
       cles.get(c).duo = i;
     } else cles.set(c, x);
   });
-  return { evenements: [], ...n, ...carte, battements, notes, duree: carte.temps(battements) };
+  const virages = n.virages.map(([m, d, sens]) => ({ b: m * 4, l: d * 4, sens }));
+  // Chaque virage se juge mesure par mesure, pour chaque file. Un temps de grâce à l'entrée.
+  const devers = virages.flatMap((v, k) =>
+    Array.from({ length: v.l / 4 }, (_, m) =>
+      ["G", "D"].map((file) => {
+        const b = v.b + m * 4;
+        return { k: "v", file, v: k, sens: v.sens, b, l: 4, t: carte.temps(b), tj: carte.temps(b + (m ? 0 : 1)), tf: carte.temps(b + 4) };
+      }),
+    ).flat(),
+  );
+  devers.forEach((x, i) => {
+    x.i = notes.length + i;
+    x.duo = x.i + (x.file === "G" ? 1 : -1);
+  });
+  const doux = (x) => ((x = Math.max(0, Math.min(1, x))), x * x * (3 - 2 * x));
+  /** Courbure de la voie au battement b, de -1 (plein gauche) à 1 (plein droite). */
+  const courbe = (b) => virages.reduce((s, v) => s + v.sens * doux((b - v.b + 1) / 2) * doux((v.b + v.l + 1 - b) / 2), 0);
+  /** Virage en cours ou annoncé (4 temps avant), et le sens du suivant s'il s'enchaîne. */
+  const virageEn = (b) => {
+    const i = virages.findIndex((v) => b < v.b + v.l);
+    if (i < 0 || b < virages[i].b - 4) return null;
+    const v = virages[i],
+      s = virages[i + 1];
+    return { ...v, actif: b >= v.b, puis: s && s.b - v.b - v.l < 4 ? s.sens : 0 };
+  };
+  return { evenements: [], ...n, ...carte, battements, notes, virages, devers, tout: [...notes, ...devers], courbe, virageEn, duree: carte.temps(battements) };
 });
 
 /** Fenêtres de jugement en secondes : [parfait, bien, limite]. */

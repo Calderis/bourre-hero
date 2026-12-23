@@ -15,6 +15,8 @@ const X_BOURRAGE = COTES.tamp;
 const h = (a, b) => a + Math.random() * (b - a);
 const borne = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const doux = (x) => ((x = borne(x)), x * x * (3 - 2 * x));
+const ESSIEUX = [2.3, 4.1, 16.1, 17.9, 28.7, 30.5];
+const OPERATEURS = ["op_avant", "op_copilote", "op_bourrage", "op_arriere"];
 const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Ordre de perte des pièces, de la plus discrète à la plus embarrassante. */
@@ -58,6 +60,9 @@ const PLANS = {
   arriere: (t) => ({ p: [-9, 4.2 + t * 0.15, 8.5], c: [12, 1.7, 0], f: 40 }),
   gauche: (t) => ({ p: [38 - t * 0.6, 3.6, -13], c: [20.5, 1.2, 0], f: 38 }),
   rail: (t) => ({ p: [31.5, 0.25, 4.2 - t * 0.1], c: [17, 1.2, 1.2], f: 52 }),
+  // Virages : toujours vus vers l'avant, pour que la gauche de l'écran soit la gauche des joueurs.
+  virage: (t, s) => ({ p: [-12 + t * 0.5, 8.5 - t * 0.2, s * 9], c: [22, 0.6, s * 2.6], f: 42 }),
+  virage_bas: (t, s) => ({ p: [-9 + t * 0.6, 2.6, s * 4.4], c: [14, 1.6, s * 1.5], f: 44 }),
   directeur: (t) => ({ p: [30.5, 4.4, 3.6 + t * 0.12], c: [43, 1.6, 0], f: 44 }),
 };
 const SUITE = ["trois_quarts", "bourroirs_droite", "plongee", "travelling", "bourroirs_gauche", "nez", "trois_quarts", "rail", "gauche", "bourroirs_droite", "arriere"];
@@ -82,8 +87,8 @@ export class Scene3D {
 
     this.decor = new Decor(this.scene, r);
     this.machine();
-    this.fumee = new Nuage(this.scene, 900, false);
-    this.feu = new Nuage(this.scene, 1100, true);
+    this.fumee = new Nuage(this.scene, 900, false, this.decor.uCourbe);
+    this.feu = new Nuage(this.scene, 1100, true, this.decor.uCourbe);
     this.cailloux = new Eclats(this.scene, new THREE.OctahedronGeometry(0.06, 0), new THREE.MeshStandardMaterial({ color: "#8d857b", roughness: 1, flatShading: true }), 260);
     const boulon = new Bati().cyl("#c7ccd0", [0, -0.02, 0], [0, 0.05, 0], 0.075, 0.075, 6).cyl("#9aa1a6", [0, -0.2, 0], [0, -0.02, 0], 0.036, 0.036, 8);
     this.boulons = new Eclats(this.scene, boulon.geo(), new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.7, roughness: 0.35 }), 140, { rebond: 0.55 });
@@ -91,6 +96,11 @@ export class Scene3D {
     this.epaves = new Epaves(this.scene);
     this.jalons();
     this.faisceaux();
+    for (const o of [...this.scene.children, ...this.operateurs]) if (o !== this.racine) this.decor.courber(o);
+    this.penche = 0; // inclinaison moyenne des téléphones, -1 à 1
+    this.calage = 1; // part des joueurs penchés du bon côté
+    this.gite = 0;
+    this.derape = 0;
 
     this.synchro = 0;
     this.integrite = 1;
@@ -121,12 +131,12 @@ export class Scene3D {
     this.pieces = pieces;
     this.scene.add(racine);
     // Danse de la caisse : une déformation unique, en coordonnées monde, partagée par toutes les pièces.
-    this.uDanse = { uPhase: { value: 0 }, uAmp: { value: 0 }, uEcrase: { value: 0 }, uVrille: { value: 0 } };
-    const D = "uniform float uPhase,uAmp,uEcrase,uVrille;",
+    this.uDanse = { uPhase: { value: 0 }, uAmp: { value: 0 }, uEcrase: { value: 0 }, uVrille: { value: 0 }, uPenche: { value: 0 }, uCourbe: this.decor.uCourbe };
+    const D = "uniform float uPhase,uAmp,uEcrase,uVrille,uPenche;",
       G = `float k=smoothstep(.75,3.3,p.y); if(p.x>-1.5&&p.x<36.){
         p.y+=k*uAmp*(.55*sin(uPhase*3.14159+p.x*.42)+.45*abs(sin(uPhase*3.14159+p.x*.2)));
         p.z+=k*uAmp*.8*sin(uPhase*1.570796+p.x*.3)+k*uVrille*sin(p.x*.35+uPhase*3.14159);
-        p.y=mix(p.y,1.+(p.y-1.)*(1.-uEcrase),step(1.,p.y)); p.z*=1.+k*uEcrase*.6; }`;
+        p.y=mix(p.y,1.+(p.y-1.)*(1.-uEcrase),step(1.,p.y)); p.z*=1.+k*uEcrase*.6; p.z+=uPenche*max(0.,p.y-.9); }`;
     // Bandes et filets posés à 3 mm de la tôle : on les avance en profondeur pour éviter le scintillement de loin.
     for (const m of ["stripe", "dark"]) Object.assign(materiaux[m], { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
     const vus = new Set();
@@ -137,7 +147,7 @@ export class Scene3D {
       if (o.castShadow) o.customDepthMaterial = prof;
       // Les sphères englobantes ne connaissent pas la déformation.
       o.geometry.computeBoundingSphere();
-      o.geometry.boundingSphere.radius += 0.9;
+      o.geometry.boundingSphere.radius += 2;
     });
     this.repos = new Map([...pieces].map(([n, g]) => [n, g.position.clone()]));
     this.perdues = new Map();
@@ -255,6 +265,11 @@ export class Scene3D {
   /** Coup réussi. part = 0..1 (proportion de l'équipe), grade 1..3. */
   reussite(n, grade, part) {
     this.statuts.set(n.i, "ok");
+    if (n.k === "v") {
+      // Virage bien pris : les roues chantent côté intérieur.
+      for (const x of ESSIEUX) for (let i = 0; i < 7 * part; i++) this.feu.emettre(x + h(-0.3, 0.3), 0.05, n.sens * 0.8, h(-6, 0), h(1, 4), n.sens * h(0, 3), { vie: h(0.25, 0.6), taille: h(0.06, 0.13), couleur: "#9dffce", poids: 11 });
+      return;
+    }
     const z = n.file === "D" ? 0.75 : -0.75,
       c = Math.sign(z),
       force = (0.4 + 0.6 * part) * (0.55 + grade * 0.15);
@@ -279,7 +294,7 @@ export class Scene3D {
     const z = n.file === "D" ? 0.75 : -0.75;
     for (let i = 0; i < (collectif ? 22 : 8); i++) this.feu.emettre(X_BOURRAGE + h(-0.5, 0.5), 0.15, z, h(-4, 4), h(1, 5), Math.sign(z) * h(0, 5), { vie: h(0.2, 0.5), taille: h(0.05, 0.12), couleur: "#ff5a3c", poids: 14 });
     if (!collectif) return;
-    this.secousse = Math.max(this.secousse, 0.5);
+    this.secousse = Math.max(this.secousse, n.k === "v" ? 0.8 : 0.5);
     this.semer(4);
     this.colere = 1.2;
   }
@@ -301,6 +316,7 @@ export class Scene3D {
     const o = g.clone(true);
     g.matrixWorld.decompose(o.position, o.quaternion, o.scale);
     o.visible = true;
+    this.decor.courber(o);
     g.visible = false;
     this.perdues.set(nom, libelle);
     const cote = Math.abs(o.position.z) > 0.2 ? Math.sign(o.position.z) : Math.random() < 0.5 ? 1 : -1,
@@ -308,6 +324,7 @@ export class Scene3D {
     let e;
     if (humain) {
       const para = parachute();
+      this.decor.courber(para);
       o.add(para);
       if (o.position.x > 25) o.position.y += 1.6;
       else o.position.y += 1.8;
@@ -444,6 +461,7 @@ export class Scene3D {
     this.racine.rotation.x = Math.sin(H * 1.9) * 0.012 * casse + (this.perdues.has("essieu_287") ? 0.012 : 0) + (Math.random() - 0.5) * 0.004 * casse * 2;
     this.racine.rotation.z = (this.perdues.has("essieu_287") ? -0.011 : 0) + (this.perdues.has("essieu_23") ? 0.009 : 0);
     this.racine.position.y = this.racine.rotation.z * -17 * 0.55 - (this.cale ? 0.06 : 0);
+    this.virage(dt, b, enJeu, H);
 
     // Organes de travail
     const notes = enJeu ? this.notes : this.libres,
@@ -545,6 +563,31 @@ export class Scene3D {
     this.rendre(dt);
   }
 
+  /** La voie tourne ; la caisse s'incline avec l'équipe, ou se soulève vers l'extérieur si personne ne penche. */
+  virage(dt, b, enJeu, H) {
+    const u = this.uDanse,
+      courbe = enJeu && !this.cale ? this.niv.courbe(b) : 0,
+      sens = Math.sign(courbe),
+      fort = Math.abs(courbe),
+      vers = (v, but, k) => v + (but - v) * Math.min(1, dt * k);
+    this.decor.uCourbe.value = vers(this.decor.uCourbe.value, courbe * 0.0036, 9);
+    this.gite = vers(this.gite, this.penche, 7);
+    // Tant que la courbe se referme, on laisse à l'équipe le temps de pencher.
+    this.derape = vers(this.derape, fort * doux((fort - 0.5) * 2) * (1 - this.calage), 5);
+    u.uPenche.value = fort > 0.05 ? vers(u.uPenche.value, courbe * this.calage * 0.17, 7) : this.gite * (enJeu ? 0.04 : 0.14);
+    const bascule = -sens * this.derape * (0.13 + 0.022 * Math.sin(H * 21));
+    this.racine.rotation.x += bascule;
+    this.racine.position.y += 0.75 * Math.abs(bascule);
+    this.operateurs.forEach((o, i) => {
+      if (this.perdues.has(OPERATEURS[i])) return;
+      o.position.z = this.repos.get(OPERATEURS[i]).z + u.uPenche.value * 1.6;
+      o.rotation.x = u.uPenche.value;
+    });
+    if (this.derape > 0.3 && this.vitesse > 0.5)
+      for (const x of ESSIEUX)
+        if (Math.random() < dt * 45 * this.derape) this.feu.emettre(x, 0.04, -sens * 0.78, h(-9, -2), h(0.5, 3.5), -sens * h(0, 4), { vie: h(0.2, 0.55), taille: h(0.05, 0.13), couleur: Math.random() < 0.5 ? "#ffb03a" : "#ff6a2a", poids: 12 });
+  }
+
   majJalons(b, enJeu, H) {
     let n = 0;
     if (enJeu) {
@@ -581,13 +624,15 @@ export class Scene3D {
       const pas = this.niv.niveau >= 4 ? 16 : 12,
         i = Math.max(0, Math.floor(b / pas)),
         patron = this.niv.evenements.some((e) => b >= e.b && b < e.b + 4) || (this.directeur.visible && b < 4),
-        nom = patron ? "directeur" : SUITE[i % SUITE.length],
-        cle = nom + i;
+        nv = this.niv.virages.findIndex((x) => b >= x.b - 2 && b < x.b + x.l),
+        tourne = this.niv.virages[nv],
+        nom = patron ? "directeur" : tourne ? (nv % 2 ? "virage_bas" : "virage") : SUITE[i % SUITE.length],
+        cle = nom + (tourne && !patron ? "v" + nv : i);
       if (cle !== this.plan.cle) {
         this.plan = { cle, nom, d: H };
         coupe = true;
       }
-      v = PLANS[nom](H - this.plan.d);
+      v = PLANS[nom](H - this.plan.d, tourne?.sens);
       if (this.suivi) {
         const { e, fin, cote } = this.suivi,
           q = e.o.position;

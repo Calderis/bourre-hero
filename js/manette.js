@@ -1,7 +1,8 @@
 // Téléphone : rejoint la salle, affiche sa file de rail, reconnaît les gestes et juge le rythme sur place.
 import { NIVEAUX, GESTES } from "./partition.js";
 import { rejoindreSalle, Horloge, dansArtefact } from "./reseau.js";
-import { Juge, Interimaire, NOTES_TEXTE } from "./juge.js";
+import { Juge, Interimaire, JugeVirage, pencheur, SEUIL } from "./juge.js";
+import { Inclinometre } from "./inclinaison.js";
 import { Piste } from "./piste.js";
 
 const $ = (s) => document.querySelector("#manette " + s);
@@ -22,6 +23,8 @@ const identite = (() => {
 const PRENOMS = ["Momo", "Lulu", "Dédé", "Zaza", "Kiki", "Jojo", "Titi", "Nono", "Fifi", "Gégé", "Mimi", "Bébert"];
 
 let lien, horloge, piste, code, robot, prenom = "", partie = null, juge = null, interim = null, moi = { file: null, chef: false }, biais = 0, ecarts = [];
+let virages = null, pencheAuto = null;
+const incl = new Inclinometre();
 
 export function demarrer(codeUrl, mode) {
   robot = mode === "robot";
@@ -152,12 +155,16 @@ function commencer(m) {
   });
   if (temps() > 0) juge.sauter(temps() + 0.4);
   interim = robot ? new Interimaire(juge, 0.88) : null;
+  virages = new JugeVirage(niv, moi.file, surResultat);
+  if (temps() > 0) virages.sauter(temps());
+  pencheAuto = robot ? pencheur(niv, moi.file) : null;
   ecarts = [];
   piste.preparer(niv, moi.file);
   vue("jeu");
 }
 function finirPartie() {
-  partie = juge = interim = null;
+  partie = juge = interim = virages = pencheAuto = null;
+  $("#leviers").classList.remove("vu");
 }
 /** Instant du morceau tel que l'oreille l'entend, corrigé de l'habitude du joueur. */
 const temps = () => (horloge.maintenant() - partie.debut) / 1000 - biais;
@@ -263,6 +270,20 @@ function ecouterGestes() {
   zone.addEventListener("pointercancel", fin);
   for (const ev of ["contextmenu", "selectstart", "dblclick", "gesturestart"]) document.addEventListener(ev, (e) => e.target.closest?.("#pave") && e.preventDefault());
   zone.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+  // Sans capteur d'inclinaison, un levier de chaque côté : un pouce le tient, l'autre continue à jouer.
+  for (const b of $("#leviers").children) {
+    const sens = +b.dataset.sens,
+      lacher = () => incl.levier === sens && (incl.levier = 0);
+    b.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      b.setPointerCapture?.(e.pointerId);
+      incl.levier = sens;
+    });
+    b.addEventListener("pointerup", lacher);
+    b.addEventListener("pointercancel", lacher);
+    b.addEventListener("contextmenu", (e) => e.preventDefault());
+    b.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+  }
 }
 
 let dernierPic = 0;
@@ -278,7 +299,8 @@ function secouer(energie) {
 let capteur = false;
 async function activerSecousse(discret) {
   const bouton = $("#secousse-active"),
-    M = window.DeviceMotionEvent;
+    M = window.DeviceMotionEvent,
+    O = window.DeviceOrientationEvent;
   if (capteur || robot) return;
   const dispo = M && window.isSecureContext && matchMedia("(pointer: coarse)").matches;
   if (!dispo) return void (bouton.hidden = true);
@@ -287,10 +309,13 @@ async function activerSecousse(discret) {
       const p = await window.claude.use("permissions");
       if (p && discret !== true) await p.request(["motion"]);
     }
-    if (typeof M.requestPermission === "function" && (await M.requestPermission()) !== "granted") throw 0;
+    // iOS : secousse et inclinaison se demandent ensemble, pendant l'appui sur le bouton.
+    const accords = await Promise.all([M, O].map((x) => x?.requestPermission?.() ?? "granted"));
+    if (accords.some((a) => a !== "granted")) throw 0;
   } catch {
     return void (bouton.hidden = false);
   }
+  incl.ecouter();
   let signe = 0,
     t0 = 0;
   addEventListener("devicemotion", (e) => {
@@ -327,12 +352,34 @@ function essayer(nom, sens) {
 
 /* --------------------------------------------------------------- boucle */
 
-function boucle() {
-  if (partie) {
-    const t = temps();
-    if (interim) interim.tick(t);
-    else juge.tick(t);
-    piste.dessiner(t, partie);
-  }
+/** Prévient le grand écran quand l'inclinaison change de cran, pas à chaque image. */
+let cran = 0, cranQuand = 0, essaiSens = 0;
+function annoncerPenche(p) {
+  const a = Math.abs(p),
+    c = Math.sign(p) * (a >= 0.8 ? 1 : a >= SEUIL ? 0.5 : a > 0.2 ? 0.25 : 0),
+    ms = performance.now();
+  if (c === cran || ms - cranQuand < 120 || !moi.file) return;
+  cran = c;
+  cranQuand = ms;
+  lien.envoyer({ t: "penche", v: c });
+  const s = a >= SEUIL ? Math.sign(p) : a > 0.2 ? essaiSens : 0;
+  if (s && s !== essaiSens) essayer("penche", s);
+  essaiSens = s;
+}
+
+let imageAvant = 0;
+function boucle(ms) {
   requestAnimationFrame(boucle);
+  const dt = Math.min(0.1, (ms - imageAvant) / 1000);
+  imageAvant = ms;
+  const libre = incl.maj(dt);
+  if (!partie) return annoncerPenche(libre);
+  const t = temps(),
+    p = pencheAuto ? pencheAuto(t) : libre;
+  annoncerPenche(p);
+  if (interim) interim.tick(t);
+  else juge.tick(t);
+  virages.tick(t, p);
+  $("#leviers").classList.toggle("vu", !incl.capteur && !robot && !!partie.niv.virageEn(partie.niv.battement(t)));
+  piste.dessiner(t, partie, p);
 }

@@ -26,7 +26,7 @@ Double-cliquer sur `index.html` ne fonctionne pas : les navigateurs refusent les
 
 Déposer le dossier tel quel sur n'importe quel hébergement statique en **HTTPS** (GitHub Pages, Netlify, serveur interne…). Rien à compiler, pas de base de données. `serveur.mjs` devient inutile.
 
-Le HTTPS est nécessaire pour la vraie secousse du téléphone : en `http://`, les navigateurs coupent le capteur de mouvement. Sans capteur, on frotte l'écran du doigt, et cela compte comme une secousse.
+Le HTTPS est nécessaire pour la vraie secousse et la vraie inclinaison du téléphone : en `http://`, les navigateurs coupent les capteurs de mouvement. Sans capteur, on frotte l'écran du doigt, et cela compte comme une secousse ; dans les virages, deux leviers apparaissent sur les bords de l'écran.
 
 ## Les gestes
 
@@ -37,8 +37,11 @@ Le HTTPS est nécessaire pour la vraie secousse du téléphone : en `http://`, l
 | GLISSE | glisser dans le sens de la flèche | réaligner les rails |
 | SECOUE | secouer, ou frotter l'écran | débloquer un bourroir |
 | TAPE ×2 | double tap | passage rapide |
+| PENCHE | incliner le téléphone du côté du virage, d'une quinzaine de degrés | faire prendre la courbe à la machine |
 
-Clavier, file gauche : S taper, Q et D glisser, Z secouer. File droite : flèche bas taper, gauche et droite glisser, haut secouer. Échap arrête la partie.
+La voie tourne parfois à gauche, parfois à droite. Le virage s'ajoute au reste : on garde le téléphone penché **tout en continuant** à taper, maintenir et glisser. Il est annoncé quatre temps avant, puis jugé mesure par mesure. Si l'équipe ne penche pas, la machine se soulève vers l'extérieur et perd des pièces.
+
+Clavier, file gauche : S taper, Q et D glisser, Z secouer. File droite : flèche bas taper, gauche et droite glisser, haut secouer. Virages, pour les deux files : A pencher à gauche, E à droite. Échap arrête la partie.
 
 ## Comment ça tient le rythme
 
@@ -51,7 +54,7 @@ Les téléphones parlent directement à l'écran (WebRTC). Pour se trouver au d�
 ## Réglages
 
 `js/config.js` : adresse publique à mettre dans le QR code et nombre maximal de joueurs.
-`js/partition.js` : niveaux, tempos, notes, difficulté (`casse` et `soin`, en points de machine par note).
+`js/partition.js` : niveaux, tempos, notes, virages, difficulté (`casse` et `soin`, en points de machine par note).
 
 ## Composants
 

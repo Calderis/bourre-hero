@@ -697,6 +697,20 @@ const BRUITS = {
     m.connect(x.frequency);
     o.osc("square", 27, 0, 0.6, m);
   }],
+  virage: [0.6, (o) => {
+    o.cuivre(0, 0.14, "A4", 0.2);
+    o.cuivre(0.18, 0.3, "D5", 0.24);
+  }],
+  crisse: [1, (o) => {
+    // Boudin de roue contre le rail
+    const g = o.sortie(o.musique, 0, 0.35);
+    o.enveloppe(g.gain, 0, 0.3, 0.05, 0.6, 0.3);
+    for (const f of [2130, 2890, 3420]) {
+      const x = o.osc("sawtooth", f, 0, 1, o.filtre("bandpass", f, 9, g));
+      for (let i = 1; i < 7; i++) x.frequency.linearRampToValueAtTime(f * (i % 2 ? 1.05 : 0.97), i * 0.15);
+    }
+    o.ferraille(0, 190, 0.4, 0.3);
+  }],
   top: [0.2, (o) => o.puce(0, 0.08, "A5", 0.3)],
   depart: [0.4, (o) => o.puce(0, 0.25, "A6", 0.3)],
 };

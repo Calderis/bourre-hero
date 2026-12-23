@@ -1,5 +1,6 @@
 // Particules (fumée, étincelles, confettis) et solides éjectés (ballast, boulons, pièces de la machine).
 import * as THREE from "../vendor/three.module.js";
+import { COURBE } from "./decor.js";
 
 /** Hauteur du sol à la distance |z| de l'axe de la voie. */
 export const sol = (z) => {
@@ -9,7 +10,7 @@ export const sol = (z) => {
 const h = (a, b) => a + Math.random() * (b - a);
 
 export class Nuage {
-  constructor(scene, n, additif) {
+  constructor(scene, n, additif, courbe) {
     this.n = n;
     this.i = 0;
     this.p = Array.from({ length: n }, () => ({ vie: 0 }));
@@ -21,9 +22,9 @@ export class Nuage {
     g.setAttribute("couleur", new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute("taille", new THREE.BufferAttribute(this.tai, 1).setUsage(THREE.DynamicDrawUsage));
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { echelle: { value: 900 } },
-      vertexShader: `attribute vec4 couleur; attribute float taille; uniform float echelle; varying vec4 vC;
-        void main(){ vC=couleur; vec4 m=modelViewMatrix*vec4(position,1.); gl_PointSize=min(400.,taille*echelle/max(.1,-m.z)); gl_Position=projectionMatrix*m; }`,
+      uniforms: { echelle: { value: 900 }, uCourbe: courbe },
+      vertexShader: `attribute vec4 couleur; attribute float taille; uniform float echelle,uCourbe; varying vec4 vC;
+        void main(){ vC=couleur; vec3 p=position; ${COURBE} vec4 m=modelViewMatrix*vec4(p,1.); gl_PointSize=min(400.,taille*echelle/max(.1,-m.z)); gl_Position=projectionMatrix*m; }`,
       fragmentShader: additif
         ? `varying vec4 vC; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,0.,d); gl_FragColor=vec4(vC.rgb*(1.+2.*a*a),a*vC.a); }`
         : `varying vec4 vC; void main(){ vec2 q=gl_PointCoord-.5; float d=length(q)*2.; float a=smoothstep(1.,.25,d); gl_FragColor=vec4(vC.rgb*(.82-.35*q.y),a*vC.a); }`,

@@ -6,7 +6,7 @@
     <title>Bourre Hero</title>
     <meta
       name="claude:search"
-      content="Bourre Hero, jeu de rythme de chantier ferroviaire en 3D. Un grand écran affiche une bourreuse animée ; chaque joueur scanne un QR code et utilise son téléphone comme manette : taper, maintenir, glisser, secouer, doubler. De 2 à 100 joueurs, cinq niveaux musicaux, façon Guitar Hero sur une voie ferrée."
+      content="Bourre Hero, jeu de rythme de chantier ferroviaire en 3D. Un grand écran affiche une bourreuse animée ; chaque joueur scanne un QR code et utilise son téléphone comme manette : taper, maintenir, glisser, secouer, doubler, et pencher dans les virages. De 2 à 100 joueurs, cinq niveaux musicaux, façon Guitar Hero sur une voie ferrée."
     />
     <meta name="theme-color" content="#1d2124" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23e2480f'/%3E%3Cpath d='M9 4h5v12l3 11H6l3-11zM18 4h5v12l3 11H15l3-11z' fill='%231f2427'/%3E%3C/svg%3E" />
@@ -62,6 +62,11 @@
         </div>
         <div id="pertes" aria-live="polite"></div>
         <p id="annonce"></p>
+        <div id="virage" hidden>
+          <svg viewBox="0 0 96 60" aria-hidden="true"><path d="M30 0h22L22 30l30 30H30L0 30z M74 0h22L66 30l30 30H74L44 30z" /></svg>
+          <strong></strong>
+          <span></span>
+        </div>
         <canvas id="plan"></canvas>
       </div>
 
@@ -112,9 +117,9 @@
         <p id="attente"></p>
         <div id="geste">
           <strong id="geste-nom">Échauffez-vous ici</strong>
-          <span id="geste-action">Tapez, maintenez, glissez, doublez, secouez : la machine répond.</span>
+          <span id="geste-action">Tapez, maintenez, glissez, doublez, secouez, penchez : la machine répond.</span>
         </div>
-        <button id="secousse-active" class="secondaire" type="button" hidden>Activer la secousse</button>
+        <button id="secousse-active" class="secondaire" type="button" hidden>Activer les capteurs de mouvement</button>
         <p id="equipage"></p>
       </section>
 
@@ -124,6 +129,10 @@
       </section>
       <!-- Le pavé tactile sert au salon comme en partie. -->
       <div id="pave" aria-label="Pavé de commande"></div>
+      <div id="leviers">
+        <button type="button" data-sens="-1" aria-label="Pencher à gauche"></button>
+        <button type="button" data-sens="1" aria-label="Pencher à droite"></button>
+      </div>
 
       <section id="fin">
         <p>Chantier terminé</p>

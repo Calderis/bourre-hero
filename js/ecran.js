@@ -3,7 +3,7 @@ import QRCode from "../vendor/qrcode.js";
 import { CONFIG } from "./config.js";
 import { NIVEAUX } from "./partition.js";
 import { ouvrirSalle, dansArtefact } from "./reseau.js";
-import { Juge, Interimaire, POINTS } from "./juge.js";
+import { Juge, Interimaire, JugeVirage, pencheur, POINTS, SEUIL } from "./juge.js";
 import { Sono, rendreMorceau } from "./musique.js";
 import { Scene3D } from "./scene.js";
 import { Plan } from "./plan.js";
@@ -135,6 +135,7 @@ function recevoir(lien, m) {
   if (!j) return;
   if (m.t === "res" && partie) return resultat(j, m.i | 0, Math.max(0, Math.min(3, m.g | 0)), +m.d || 0);
   if (m.t === "prise" && partie) return prise(j, m.i | 0);
+  if (m.t === "penche") return void (j.penche = Math.max(-1, Math.min(1, +m.v || 0)));
   if (m.t === "geste" && !partie) return essai(j, m.k, Math.sign(m.s));
   if (m.t === "changer" && E.phase !== "jeu") {
     j.file = j.file === "G" ? "D" : "G";
@@ -220,11 +221,11 @@ function choisir(i) {
 }
 
 function essai(j, k, sens) {
-  if (!["tape", "double", "long", "glisse", "secoue"].includes(k)) return;
+  if (!["tape", "double", "long", "glisse", "secoue", "penche"].includes(k)) return;
   scene.geste(j.file, k, sens);
   const li = [...document.querySelectorAll("#equipes li")].find((l) => l.dataset.id === j.id);
   if (li) li.classList.remove("bouge"), void li.offsetWidth, li.classList.add("bouge");
-  sono?.bruit({ tape: "frappe", double: "double", long: "compacte", glisse: "glisse", secoue: "vapeur" }[k], { v: 0.7, pan: j.file === "D" ? 1 : -1, vitesse: k === "long" ? 2 : 1 });
+  if (k !== "penche") sono?.bruit({ tape: "frappe", double: "double", long: "compacte", glisse: "glisse", secoue: "vapeur" }[k], { v: 0.7, pan: j.file === "D" ? 1 : -1, vitesse: k === "long" ? 2 : 1 });
 }
 
 /* ---------------------------------------------------------------- partie */
@@ -269,6 +270,8 @@ async function lancer() {
     synchros: [],
     notes: new Map(), // indice → { recus, somme, ecarts, clos }
     prochaine: 0,
+    prochainDevers: 0,
+    virage: -1,
     pertes: [],
     tenues: { G: 0, D: 0 },
     juges: [],
@@ -290,6 +293,7 @@ async function lancer() {
   }, 1500);
   $("#h-niveau").textContent = niv.nom;
   $("#pertes").replaceChildren();
+  $("#virage").hidden = true;
   vue("jeu");
   scene.synchro = 0;
   sono.bruit("klaxon", { v: 0.6 });
@@ -299,7 +303,18 @@ async function lancer() {
 function jugerIci(j) {
   j.juge = new Juge(partie.niv, j.file, (r) => resultat(j, r.i, r.grade, r.ecart * 1000), (n) => prise(j, n.i));
   if (maintenant() > 0) j.juge.sauter(maintenant() + 0.2);
-  j.tic = j.bot ? new Interimaire(j.juge, 0.9) : j.juge;
+  const niv = partie.niv,
+    mains = j.bot ? new Interimaire(j.juge, 0.9) : j.juge,
+    virages = new JugeVirage(niv, j.file, (r) => resultat(j, r.i, r.grade, 0)),
+    auto = j.bot && pencheur(niv, j.file);
+  virages.sauter(maintenant());
+  j.tic = {
+    tick(t) {
+      mains.tick(t);
+      if (auto) j.penche = auto(t);
+      virages.tick(t, j.penche || 0);
+    },
+  };
   partie.juges.push(j.tic);
 }
 /** Une file sans personne : l'intérimaire arrive. Quelqu'un revient : il rend le poste. */
@@ -337,7 +352,7 @@ function prise(j, i) {
 }
 
 function resultat(j, i, grade, ecart) {
-  const n = partie.niv.notes[i];
+  const n = partie.niv.tout[i];
   if (!n || n.file !== j.file) return;
   const d = dossier(i);
   if (d.clos || (d.par ||= new Set()).has(j.id)) return;
@@ -353,7 +368,7 @@ function resultat(j, i, grade, ecart) {
     d.ecarts.push(ecart);
     d.meilleur = Math.max(d.meilleur, grade);
   }
-  const taille = equipe(n.file).length,
+  const taille = Math.max(d.recus, equipe(n.file).length),
     part = (d.recus - d.rates) / taille,
     pan = n.file === "D" ? 1 : -1;
   if (grade) {
@@ -361,11 +376,11 @@ function resultat(j, i, grade, ecart) {
     const premier = d.recus - d.rates === 1;
     if (premier) {
       scene.reussite(n, grade, Math.max(part, taille < 3 ? 1 : 0.3));
-      plan.coup(n.file, n, grade);
+      if (n.k !== "v") plan.coup(n.file, n, grade);
     } else if (d.recus % Math.ceil(taille / 8) === 0) scene.reussite(n, grade, part * 0.5);
     if (d.recus - d.rates <= 4) {
       const v = premier ? 0.95 : 0.35;
-      const son = { t: grade === 3 ? "parfait" : "frappe", d: "double", h: "frappe", g: "glisse", s: "vapeur" }[n.k];
+      const son = { t: grade === 3 ? "parfait" : "frappe", d: "double", h: "frappe", g: "glisse", s: "vapeur", v: "glisse" }[n.k];
       sono.bruit(son, { v, pan, vitesse: premier ? 1 : 0.94 + Math.random() * 0.12 });
     }
   }
@@ -376,10 +391,11 @@ const multiplicateur = () => (partie.combo >= 40 ? 4 : partie.combo >= 20 ? 3 : 
 
 /** Bilan collectif d'une note, quand toute la file a répondu ou que le temps est écoulé. */
 function clore(i) {
-  const n = partie.niv.notes[i],
+  const n = partie.niv.tout[i],
     d = dossier(i),
     p = partie,
-    taille = Math.max(1, equipe(n.file).length);
+    // Des joueurs ont pu partir après avoir répondu : on ne divise jamais par moins que les réponses reçues.
+    taille = Math.max(1, d.recus, equipe(n.file).length);
   if (d.clos) return;
   d.clos = true;
   const reussis = d.recus - d.rates,
@@ -413,10 +429,11 @@ function clore(i) {
   } else {
     if (p.combo >= 20) scene.semer(10);
     p.combo = 0;
-    p.integrite -= (p.niv.casse / 100) * (0.6 + 0.8 * (1 - taux));
+    // Un virage raté vaut une mesure entière : il coûte plus cher qu'une frappe.
+    p.integrite -= (p.niv.casse / 100) * (0.6 + 0.8 * (1 - taux)) * (n.k === "v" ? 1.5 : 1);
     scene.echec(n, true);
-    plan.coup(n.file, n, 0);
-    sono.bruit("rate", { v: 0.75, pan: n.file === "D" ? 1 : -1 });
+    if (n.k !== "v") plan.coup(n.file, n, 0);
+    sono.bruit(n.k === "v" ? "crisse" : "rate", { v: 0.75, pan: n.file === "D" ? 1 : -1 });
     sono.bruit("boulon", { v: 0.5, vitesse: 0.9 + Math.random() * 0.3 });
   }
   etatMachine();
@@ -462,6 +479,41 @@ function annoncer(texte, duree = 0.8) {
   a.classList.add("vu");
 }
 
+function crierVirage(sens) {
+  annoncer(sens < 0 ? "À gauche !" : "À droite !", 1.1);
+  sono.bruit("virage", { v: 0.7, pan: sens });
+}
+/** Virage : klaxon et annonce avant, puis décompte des joueurs penchés du bon côté. */
+function suivreVirage(p, b, ms) {
+  const v = p.niv.virageEn(b),
+    k = v ? p.niv.virages.findIndex((x) => x.b === v.b) : -1,
+    el = $("#virage");
+  const tous = presents(),
+    bons = v ? tous.filter((j) => (j.penche || 0) * v.sens >= SEUIL).length : 0;
+  scene.calage = v && tous.length ? bons / tous.length : 1;
+  el.hidden = !v || b < v.b - 3;
+  if (!v) return;
+  if (k !== p.virage && b >= v.b - 3) {
+    p.virage = k;
+    p.crisse = ms;
+    el.dataset.sens = v.sens;
+    el.querySelector("strong").textContent = v.sens < 0 ? "Virage à gauche" : "Virage à droite";
+    if (p.annonce !== k) crierVirage(v.sens);
+  }
+  // Deux virages qui s'enchaînent : le second s'annonce avant la fin du premier.
+  if (v.puis && b >= v.b + v.l - 2 && p.annonce !== k + 1) {
+    p.annonce = k + 1;
+    crierVirage(v.puis);
+  }
+  const moitie = bons * 2 >= tous.length;
+  el.querySelector("span").textContent = tous.length < 2 ? (bons ? "Bien penché" : "Penchez") : `${bons} sur ${tous.length} bien penchés`;
+  el.dataset.n = moitie ? "bon" : v.actif ? "mauvais" : "";
+  if (v.actif && b > v.b + 1 && !moitie && ms - p.crisse > 1300) {
+    p.crisse = ms;
+    sono.bruit("crisse", { v: 0.4, pan: -v.sens, vitesse: 0.9 + Math.random() * 0.2 });
+  }
+}
+
 const maintenant = () => (performance.now() - partie.debut) / 1000;
 
 function casser() {
@@ -476,6 +528,7 @@ function casser() {
 function terminer(delai = 0) {
   if (partie.finie) return;
   partie.finie = true;
+  $("#virage").hidden = true;
   const p = partie;
   setTimeout(() => partie === p && bilan(), delai);
 }
@@ -499,7 +552,7 @@ function bilan() {
   };
   const tout = precision(tous).p,
     m = p.casse ? MENTIONS[0] : MENTIONS.findLast(([s]) => tout >= Math.max(0, s) && s > 0) || MENTIONS[1];
-  $("#b-niveau").textContent = p.niv.nom + (p.casse ? `, interrompu après ${clos} coups sur ${p.niv.notes.length}` : "");
+  $("#b-niveau").textContent = p.niv.nom + (p.casse ? `, interrompu après ${clos} coups sur ${p.niv.tout.length}` : "");
   $("#b-mention").textContent = m[1];
   $("#b-phrase").textContent = m[2];
   $("#b-score strong").textContent = nombre(p.score);
@@ -550,6 +603,9 @@ function auSalon() {
 
 /* ---------------------------------------------------------------- clavier */
 
+/** Les deux mains sont prises : une seule paire de touches penche les deux files. */
+const VIRAGES = { KeyQ: -1, KeyE: 1 };
+const pencherClavier = (v) => ["G", "D"].forEach((f) => E.joueurs.has("clavier" + f) && (E.joueurs.get("clavier" + f).penche = v));
 const TOUCHES = {
   KeyS: ["G", "appui"], KeyA: ["G", "glisse", -1], KeyD: ["G", "glisse", 1], KeyW: ["G", "secoue"],
   ArrowDown: ["D", "appui"], ArrowLeft: ["D", "glisse", -1], ArrowRight: ["D", "glisse", 1], ArrowUp: ["D", "secoue"],
@@ -563,12 +619,13 @@ function basculerClavier() {
     else E.joueurs.delete("clavier" + f);
   const azerty = /^fr/i.test(navigator.language);
   $("#touches").hidden = !E.clavier;
-  $("#touches").textContent = `File gauche : S taper, maintenir   ${azerty ? "Q" : "A"} / D glisser   ${azerty ? "Z" : "W"} secouer (marteler)\nFile droite : ↓ taper, maintenir   ← / → glisser   ↑ secouer (marteler)`;
+  $("#touches").textContent = `File gauche : S taper, maintenir   ${azerty ? "Q" : "A"} / D glisser   ${azerty ? "Z" : "W"} secouer (marteler)\nFile droite : ↓ taper, maintenir   ← / → glisser   ↑ secouer (marteler)\nVirages, les deux files : ${azerty ? "A" : "Q"} / E pencher à gauche / à droite, sans lâcher`;
   actualiser();
 }
 function ecouterClavier() {
   addEventListener("keydown", (e) => {
     if (e.code === "Escape" && partie) return auSalon();
+    if (VIRAGES[e.code] && E.clavier && !e.target.matches?.("input")) return e.preventDefault(), pencherClavier(VIRAGES[e.code]);
     const [f, a, s] = TOUCHES[e.code] || [];
     const j = f && E.joueurs.get("clavier" + f);
     if (!j || e.target.matches?.("input")) return;
@@ -581,6 +638,7 @@ function ecouterClavier() {
     if (a === "secoue") j.juge.secousse(t, 0.26);
   });
   addEventListener("keyup", (e) => {
+    if (VIRAGES[e.code] && E.joueurs.get("clavierG")?.penche === VIRAGES[e.code]) pencherClavier(0);
     const [f, a] = TOUCHES[e.code] || [];
     const j = f && E.joueurs.get("clavier" + f);
     if (partie && j && a === "appui") j.juge.relache(maintenant());
@@ -595,6 +653,8 @@ function boucle(ms) {
   const dt = Math.min(0.1, (ms - dernier) / 1000 || 0.016);
   dernier = ms;
   const p = partie;
+  const tous = presents();
+  scene.penche = tous.length ? tous.reduce((s, j) => s + (j.penche || 0), 0) / tous.length : 0;
   if (!p) return scene.maj({ dt });
   const t = maintenant(),
     b = p.niv.battement(t);
@@ -605,6 +665,8 @@ function boucle(ms) {
       clore(p.prochaine++);
       if (partie !== p || p.finie) break;
     }
+    while (partie === p && !p.finie && p.niv.devers[p.prochainDevers]?.tf + 0.65 < t) clore(p.niv.devers[p.prochainDevers++].i);
+    suivreVirage(p, b, ms);
     if (p.compte > 0 && -t < p.compte * 0.8) {
       annoncer(p.compte === 3 ? "3" : p.compte === 2 ? "2" : "1", 0.7);
       sono.bruit("top", { v: 0.7 });

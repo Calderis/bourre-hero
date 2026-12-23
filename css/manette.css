@@ -32,12 +32,22 @@
 #geste[data-geste="long"] strong { color: #62b1f5; }
 #geste[data-geste="glisse"] strong { color: #46d389; }
 #geste[data-geste="secoue"] strong { color: #c49bf5; }
+#geste[data-geste="penche"] strong { color: #fff; }
 @keyframes coup { 0% { transform: scale(1.35); } 100% { transform: none; } }
 #equipage { text-align: center; font: 600 19px/1.2 var(--etroit); }
 
 #pave { position: absolute; inset: 0; touch-action: none; display: none; }
 #manette[data-vue="salon"] #pave, #manette[data-vue="jeu"] #pave { display: block; }
 #piste { width: 100%; height: 100%; display: block; }
+/* Leviers de virage : seulement sur les téléphones sans capteur d'inclinaison */
+#leviers { display: none; }
+#manette[data-vue="jeu"] #leviers.vu { display: block; }
+#leviers button { position: absolute; z-index: 2; top: 38%; height: 26%; width: 21%; max-width: 120px; touch-action: none; background: var(--jaune); border: 4px solid var(--encre); }
+#leviers button::before { content: ""; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; border: solid var(--encre); border-width: 0 0 9px 9px; transform: translate(-35%, -50%) rotate(45deg); }
+#leviers [data-sens="-1"] { left: 0; border-left: 0; }
+#leviers [data-sens="1"] { right: 0; border-right: 0; }
+#leviers [data-sens="1"]::before { transform: translate(-65%, -50%) rotate(225deg); }
+#leviers button:active { background: var(--papier); }
 #arreter { position: absolute; z-index: 2; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); color: #fff; background: #0006; }
 
 #fin { justify-content: center; gap: 10px; }

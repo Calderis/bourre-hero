@@ -1,7 +1,7 @@
 // La file de rail vue du poste de bourrage, dessinée sur le téléphone.
 import { GESTES } from "./partition.js";
-import { COULEURS, ENCRE, picto } from "./dessin.js";
-import { NOTES_TEXTE } from "./juge.js";
+import { COULEURS, ENCRE, picto, chevrons } from "./dessin.js";
+import { NOTES_TEXTE, SEUIL } from "./juge.js";
 
 const POLICE = '"Barlow Condensed", "Arial Narrow", sans-serif';
 
@@ -21,6 +21,7 @@ export class Piste {
     this.faits.clear();
     this.verdicts = [];
     this.tenue = null;
+    this.devers = null;
     // Assez de recul pour lire, moins de battements quand le tempo est lent.
     this.recul = Math.max(4, Math.min(7, niveau.tempo.at(-1)[1] / 26));
   }
@@ -34,6 +35,7 @@ export class Piste {
     this.tenue = note.i;
   }
   verdict(note, grade, ecart, raison) {
+    if (note.k === "v") return void (this.devers = { grade, quand: performance.now() });
     if (this.tenue === note.i) this.tenue = null;
     this.faits.set(note.i, { grade, quand: performance.now() });
     const detail = raison || (grade && grade < 3 && "td".includes(note.k) ? (ecart < 0 ? "un peu tôt" : "un peu tard") : "");
@@ -50,7 +52,24 @@ export class Piste {
     this.g.setTransform(r, 0, 0, r, 0, 0);
     return [w, h];
   }
-  dessiner(t, partie) {
+  /** Écart de la voie, en demi-largeurs, à la profondeur z : la courbure à venir, intégrée deux fois. */
+  tracer(ici) {
+    const N = 16;
+    let cap = 0,
+      x = 0;
+    const l = [0];
+    for (let i = 0; i < N * 1.7; i++) {
+      cap += this.niv.courbe(ici + ((i + 0.5) / N) * this.recul) / N;
+      x += cap / N;
+      l.push(x * 3.4);
+    }
+    return (z) => {
+      const i = Math.max(0, Math.min(l.length - 1.001, z * N)),
+        k = Math.floor(i);
+      return l[k] + (l[k + 1] - l[k]) * (i - k);
+    };
+  }
+  dessiner(t, partie, penche = 0) {
     const [W, H] = this.dimensionner(),
       g = this.g,
       n = this.niv,
@@ -67,8 +86,11 @@ export class Piste {
     const proj = (b) => {
       const z = Math.max(-0.42, (b - ici) / this.recul),
         s = 1 / (1 + z * K);
-      return { y: yFuite + (yFrappe - yFuite) * s, s, z };
+      return { x: ecart(z) * demi * s, y: yFuite + (yFrappe - yFuite) * s, s, z };
     };
+    const ecart = this.tracer(ici),
+      virage = n.virageEn(ici),
+      cale = !!virage && penche * virage.sens >= SEUIL;
 
     const rouge = partie.etat < 0.3 ? 0.25 + 0.2 * Math.sin(ms / 90) : 0;
     g.fillStyle = "#1d2124";
@@ -79,43 +101,40 @@ export class Piste {
       g.scale(1, -1);
     }
     const tr = ms - this.tremble < 160 ? (Math.random() - 0.5) * 12 : 0;
-    g.translate(W / 2 + tr, 0);
+    // La vue penche à l'inverse du téléphone : la voie reste d'aplomb, et on sent que l'inclinaison est lue.
+    g.translate(W / 2 + tr, yFrappe);
+    g.rotate(-penche * 0.07 * (inverse ? -1 : 1));
+    g.translate(0, -yFrappe);
 
-    // Banquette de ballast
-    const haut = proj(ici + this.recul * 1.6),
-      bas = { y: H + 40, s: (H + 40 - yFuite) / (yFrappe - yFuite) };
+    // Banquette de ballast, en tranches pour suivre la courbe
+    const bas = { x: 0, y: H + 60, s: (H + 60 - yFuite) / (yFrappe - yFuite) },
+      tranches = [bas, ...Array.from({ length: 17 }, (_, i) => proj(ici + this.recul * 0.1 * i))];
+    const ruban = (x0, x1, l = tranches) => {
+      g.beginPath();
+      for (const p of l) g.lineTo(p.x + x0 * p.s, p.y);
+      for (const p of l.toReversed()) g.lineTo(p.x + x1 * p.s, p.y);
+      g.fill();
+    };
     g.fillStyle = "#33383b";
-    g.beginPath();
-    g.moveTo(-demi * 1.25 * haut.s, haut.y);
-    g.lineTo(demi * 1.25 * haut.s, haut.y);
-    g.lineTo(demi * 1.25 * bas.s, bas.y);
-    g.lineTo(-demi * 1.25 * bas.s, bas.y);
-    g.fill();
+    ruban(-demi * 1.25, demi * 1.25);
     const boucle = this.recul * 2;
     for (const [x, b, r, v] of this.cailloux) {
       const p = proj(ici - 0.8 + ((((b * boucle - ici) % boucle) + boucle) % boucle));
       if (p.z > 1.5) continue;
       g.fillStyle = v > 0.5 ? "#454c50" : "#262a2d";
-      g.fillRect((x - 0.5) * demi * 2.4 * p.s, p.y, 7 * r * p.s, 4 * r * p.s);
+      g.fillRect(p.x + (x - 0.5) * demi * 2.4 * p.s, p.y, 7 * r * p.s, 4 * r * p.s);
     }
     // Traverses au demi-temps
     for (let b = Math.ceil(ici * 2 - 2) / 2; b < ici + this.recul * 1.5; b += 0.5) {
       const p = proj(b),
         fort = Number.isInteger(b);
       g.fillStyle = fort ? "#8b9296" : "#646b6f";
-      g.fillRect(-demi * 0.98 * p.s, p.y - 7 * p.s, demi * 1.96 * p.s, 14 * p.s);
+      g.fillRect(p.x - demi * 0.98 * p.s, p.y - 7 * p.s, demi * 1.96 * p.s, 14 * p.s);
     }
-    // Rails
-    for (const c of [-1, 1]) {
-      const x = c * demi * 0.66;
-      g.fillStyle = "#c9ced1";
-      g.beginPath();
-      g.moveTo((x - 6) * haut.s, haut.y);
-      g.lineTo((x + 6) * haut.s, haut.y);
-      g.lineTo((x + 7) * bas.s, bas.y);
-      g.lineTo((x - 7) * bas.s, bas.y);
-      g.fill();
-    }
+    // Rails : verts quand on prend bien le virage, rouges quand on le laisse filer
+    const large = virage?.actif ? 9 : 6.5;
+    g.fillStyle = !virage?.actif ? "#c9ced1" : cale ? "#46d389" : "#ff6a5e";
+    for (const c of [-1, 1]) ruban(c * demi * 0.66 - large, c * demi * 0.66 + large);
 
     // Ligne de frappe et bourroirs
     const enfonce = Math.max(0, 1 - (ms - this.coup) / 170),
@@ -147,15 +166,11 @@ export class Piste {
       if (ev?.type === "brouillard" && p.z > 0.3) continue;
       g.globalAlpha = f ? 0.25 : Math.min(1, (1.45 - p.z) * 3);
       if (x.l) {
-        const q = proj(x.b + x.l);
+        const fin = x.b + x.l,
+          deb = this.tenue === x.i ? ici : x.b;
         g.fillStyle = COULEURS[x.k];
         g.globalAlpha *= 0.55;
-        g.beginPath();
-        g.moveTo(-demi * 0.5 * p.s, p.y);
-        g.lineTo(demi * 0.5 * p.s, p.y);
-        g.lineTo(demi * 0.5 * q.s, q.y);
-        g.lineTo(-demi * 0.5 * q.s, q.y);
-        g.fill();
+        ruban(-demi * 0.5, demi * 0.5, Array.from({ length: 7 }, (_, i) => proj(deb + ((fin - deb) * i) / 6)));
         g.globalAlpha = f ? 0.25 : 1;
       }
       this.note(x, p, demi, x === suivante, ms / 1000, inverse);
@@ -180,6 +195,7 @@ export class Piste {
     g.restore();
 
     this.textes(W, H, yFrappe, partie, ev, inverse, ms, ici);
+    if (virage) this.balise(W, H, virage, penche, cale, ici, ms, inverse);
     if (rouge) {
       g.fillStyle = `rgba(214,38,30,${rouge * 0.6})`;
       g.fillRect(0, 0, W, 10);
@@ -194,12 +210,12 @@ export class Piste {
       l = demi * 1.8 * s,
       h = 58 * s;
     const y = p.y + (x.k === "s" && prochaine ? Math.sin(phase * 40) * 3 * s : 0);
-    g.fillStyle = "#0008";
-    g.fillRect(-l / 2, y - h / 2 + 7 * s, l, h);
-    g.fillStyle = COULEURS[x.k];
-    g.fillRect(-l / 2, y - h / 2, l, h);
     g.save();
-    g.translate(0, y);
+    g.translate(p.x, y);
+    g.fillStyle = "#0008";
+    g.fillRect(-l / 2, -h / 2 + 7 * s, l, h);
+    g.fillStyle = COULEURS[x.k];
+    g.fillRect(-l / 2, -h / 2, l, h);
     if (inverse) g.scale(1, -1);
     const texte = GESTES[x.k].ordre;
     g.font = `700 ${34 * s}px ${POLICE}`;
@@ -228,8 +244,54 @@ export class Piste {
     g.lineWidth = 8 * (1 - a) + 1;
     const l = demi * 1.8 * (1 + a * 0.25),
       h = 58 * (1 + a * 1.2);
-    g.strokeRect(-l / 2, p.y - h / 2, l, h);
+    g.strokeRect(p.x - l / 2, p.y - h / 2, l, h);
     g.globalAlpha = 1;
+  }
+  /** Panneau de virage : de quel côté pencher, et une bille qui roule comme le téléphone. */
+  balise(W, H, v, penche, cale, ici, ms, inverse) {
+    const g = this.g,
+      l = Math.min(W - 24, 430),
+      h = Math.max(46, Math.min(70, H * 0.088)),
+      x = (W - l) / 2,
+      y = inverse ? H - h - 62 : Math.max(56, H * 0.075),
+      cote = v.sens < 0 ? "À GAUCHE" : "À DROITE",
+      d = this.devers && ms - this.devers.quand < 480 ? this.devers.grade : null,
+      reste = Math.ceil(v.b - ici),
+      alerte = v.actif && !cale && Math.floor(ms / 240) % 2;
+    let texte = !v.actif ? `VIRAGE ${cote} DANS ${reste}` : cale ? "TIENS BON" : `PENCHE ${cote}`;
+    if (v.puis && ici > v.b + v.l - 2) texte = v.puis < 0 ? "PUIS À GAUCHE" : "PUIS À DROITE";
+    else if (d !== null && v.actif) texte = NOTES_TEXTE[d];
+    const vert = v.actif && (d === null ? cale : d > 0),
+      fond = vert ? "#178a4b" : alerte || d === 0 ? "#c3221c" : "#f2b90f",
+      encre = fond === "#f2b90f" ? "#1f2427" : "#fff";
+    g.fillStyle = "#1f2427";
+    g.fillRect(x - 4, y - 4, l + 8, h + 38);
+    g.fillStyle = fond;
+    g.fillRect(x, y, l, h);
+    const place = h * 1.7,
+      sens = v.puis && ici > v.b + v.l - 2 ? v.puis : v.sens;
+    chevrons(g, sens < 0 ? x + place / 2 + 6 : x + l - place / 2 - 6, y + h / 2, h * 0.56, sens, 3, encre, ms / 600);
+    g.fillStyle = encre;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    this.phrase(texte, x + l / 2 + (sens < 0 ? 1 : -1) * (place / 2), y + h / 2 + 2, l - place - 22, h * 0.62);
+    // Bille : elle roule du côté qui descend, la zone à atteindre est verte.
+    const cy = y + h + 16,
+      demi = l / 2 - 14,
+      cx = W / 2,
+      z0 = cx + v.sens * demi * SEUIL,
+      z1 = cx + v.sens * demi;
+    g.fillStyle = "#4a5256";
+    g.fillRect(cx - demi, cy - 5, demi * 2, 10);
+    g.fillStyle = "#46d389";
+    g.fillRect(Math.min(z0, z1), cy - 8, Math.abs(z1 - z0), 16);
+    g.fillStyle = "#fff";
+    g.strokeStyle = "#1f2427";
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(cx + penche * demi, cy, 11, 0, 7);
+    g.fill();
+    g.stroke();
   }
   textes(W, H, yFrappe, partie, ev, inverse, ms, ici) {
     const g = this.g;
