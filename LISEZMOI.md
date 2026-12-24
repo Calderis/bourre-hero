@@ -15,11 +15,11 @@ Ouvrir <https://calderis.github.io/bourre-hero/> sur le grand écran, puis scann
    ```
 
 2. Ouvrir `http://localhost:8080` sur le grand écran.
-3. Scanner le QR code avec chaque téléphone, entrer un prénom si souhaité, puis appuyer sur « Rejoindre ». On peut aussi ouvrir l’adresse du jeu sur le téléphone et saisir les quatre lettres affichées sur le grand écran.
-4. Saisir le nom de l’entreprise sur le grand écran ou sur le téléphone du chef de chantier. Il s’affiche sur le train.
-5. Choisir un chantier. Appuyer sur « Lancer le chantier » sur le grand écran ou sur le téléphone du chef de chantier, le premier arrivé. Si le navigateur bloque le son, cliquer une fois sur le grand écran, puis relancer.
+3. Sur l’écran d’accueil, appuyer sur « Créer une entreprise », puis lui donner un nom, sur le grand écran ou sur le téléphone du chef de chantier. Il s’affiche sur le train.
+4. Scanner le QR code avec chaque téléphone, entrer un prénom si souhaité, puis appuyer sur « Rejoindre ». On peut aussi ouvrir l’adresse du jeu sur le téléphone et saisir les quatre lettres affichées sur le grand écran. Chaque personne connectée apparaît dans la file gauche ou la file droite.
+5. Appuyer sur « Valider l’entreprise », puis choisir un chantier (à la souris, ou avec les flèches et Entrée). Appuyer sur « Lancer le chantier » sur le grand écran ou sur le téléphone du chef de chantier, le premier arrivé. Si le navigateur bloque le son, cliquer une fois sur le grand écran, puis relancer.
 
-Avec un seul téléphone, un intérimaire automatique tient l'autre file. Sans téléphone, « Jouer au clavier » lance la partie, à une ou deux personnes. Le menu « Commandes clavier » détaille les touches. Dans une salle avec des téléphones, « Ajouter le clavier » permet de jouer avec les deux types de commande.
+Avec un seul téléphone, un intérimaire automatique tient l'autre file. Sans téléphone, « Jouer au clavier » occupe les deux files, à une ou deux personnes, et affiche les touches. On peut aussi mélanger clavier et téléphones. Échap revient à l’écran précédent.
 
 Double-cliquer sur `index.html` ne fonctionne pas : les navigateurs refusent les modules JavaScript hors d'un serveur.
 
@@ -74,6 +74,6 @@ Les téléphones parlent directement à l'écran (WebRTC). Pour se trouver au d�
 
 ## Composants
 
-three.js 0.188, PeerJS 1.5.5 et qrcode-generator 2.0.4 (licence MIT). Polices Big Shoulders Stencil, Barlow et Barlow Condensed (SIL Open Font License) ; textes complets dans `LICENCES-TIERS.md`. Musiques et bruitages synthétisés par le jeu.
+three.js 0.188, PeerJS 1.5.5 et qrcode-generator 2.0.4 (licence MIT). Polices Lilita One, Big Shoulders Stencil, Barlow et Barlow Condensed (SIL Open Font License) ; textes complets dans `LICENCES-TIERS.md`. Musiques et bruitages synthétisés par le jeu.
 
-L’illustration d’accueil `images/arcade-chantier.webp` a été créée pour le jeu avec OpenAI ImageGen et encodée en WebP (960 × 640). Le logo `images/ballast-hero.webp` est une version détourée sur fond transparent de l’illustration fournie par le créateur du jeu.
+L’illustration `images/arcade-chantier.webp` (fond du logo sur les téléphones) a été créée pour le jeu avec OpenAI ImageGen et encodée en WebP (960 × 640). Le logo `images/ballast-hero.webp` est une version détourée sur fond transparent de l’illustration fournie par le créateur du jeu.

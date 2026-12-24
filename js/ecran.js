@@ -8,6 +8,7 @@ import { Sono, rendreMorceau } from "./musique.js";
 import { Scene3D } from "./scene.js";
 import { Plan } from "./plan.js";
 import { inscrire } from "./machine.js";
+import { portrait, PLACE_LIBRE, affiche } from "./vignettes.js";
 import { classement, crediter, place, distance, relance, rangTexte, nettoyer, classer, contribuer, noter } from "./classement.js";
 
 const $ = (s) => document.querySelector("#ecran " + s);
@@ -20,34 +21,54 @@ const E = {
   liens: new Map(), // lien réseau → identité
   clavier: false,
   entreprise: "",
+  etape: "accueil", // dernier menu affiché : accueil | creation | chantiers
 };
+const MENUS = ["accueil", "creation", "chantiers"];
 let salle, sono, scene, plan, partie = null, dernier = 0;
 
 export async function demarrer() {
-  await Promise.allSettled([document.fonts.load('700 20px "Barlow Condensed"'), document.fonts.load('900 40px "Big Shoulders Stencil"')]);
+  await Promise.allSettled([document.fonts.load('700 20px "Barlow Condensed"'), document.fonts.load('900 40px "Big Shoulders Stencil"'), document.fonts.load('400 40px "Lilita One"')]);
   try {
     scene = new Scene3D($("#scene"));
   } catch (e) {
     console.warn(e);
-    $("#aide-lancement").textContent = "L’affichage 3D (WebGL) est indisponible dans ce navigateur. Activez l’accélération matérielle puis rechargez la page.";
+    $("#alerte").textContent = "L’affichage 3D (WebGL) est indisponible dans ce navigateur. Activez l’accélération matérielle puis rechargez la page.";
   }
   plan = new Plan($("#plan"));
   $("#niveaux-ecran").replaceChildren(
     ...NIVEAUX.map((n, i) => {
       const b = document.createElement("button");
-      b.innerHTML = "<b></b><span></span><i aria-hidden='true'></i>";
-      b.children[0].textContent = n.nom;
-      b.children[1].textContent = n.sous;
-      b.children[2].innerHTML = [1, 2, 3, 4, 5].map((k) => `<u style="--barre:${k}" class="${k <= n.niveau ? "oui" : ""}"></u>`).join("");
+      b.type = "button";
+      b.innerHTML = `${affiche(n.decor)}<b></b><span><i aria-hidden="true">${[1, 2, 3, 4, 5].map((k) => `<u class="${k <= n.niveau ? "oui" : ""}"></u>`).join("")}</i></span>`;
+      b.querySelector("b").textContent = n.nom;
+      b.querySelector("span").prepend(n.sous);
+      b.style.setProperty("--temps-battement", 60_000 / n.tempo[0][1] + "ms");
       b.setAttribute("aria-label", `${n.nom}, ${n.sous}, difficulté ${n.niveau} sur 5`);
       b.onclick = () => choisir(i);
       return b;
     }),
   );
-  $("#demarrer").onclick = () => {
-    if (!presents().some((j) => !j.bot)) basculerClavier();
-    lancer();
+  // Cartes des chantiers à la manette : flèches pour choisir, Entrée pour lancer.
+  $("#niveaux-ecran").onkeydown = (e) => {
+    const pas = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.code];
+    if (pas) {
+      choisir(E.niveau + pas);
+      $("#niveaux-ecran").children[E.niveau].focus();
+    } else if (e.key === "Enter" && e.target === $("#niveaux-ecran").children[E.niveau]) {
+      if (!e.repeat) lancer();
+    } else return;
+    e.preventDefault();
+    e.stopPropagation();
+    allumerSon().catch(() => {});
   };
+  $("#creer").onclick = () => {
+    nommer("");
+    aller("creation");
+  };
+  $("#reprendre").onclick = $("#equipe-resume").onclick = () => aller("creation");
+  $("#valider").onclick = () => aller("chantiers");
+  $("#retour-menu").onclick = reculer;
+  $("#demarrer").onclick = lancer;
   $("#rejouer-ecran").onclick = lancer;
   $("#suivant-ecran").onclick = () => (choisir(E.niveau + 1), lancer());
   $("#retour-ecran").onclick = $("#quitter").onclick = auSalon;
@@ -57,9 +78,13 @@ export async function demarrer() {
   $("#plein-ecran").hidden = !document.fullscreenEnabled;
   $("#plein-ecran").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
   document.addEventListener("fullscreenchange", () => {
-    $("#plein-ecran").textContent = document.fullscreenElement ? "Quitter le plein écran" : "Plein écran";
+    const b = $("#plein-ecran");
+    b.title = document.fullscreenElement ? "Quitter le plein écran" : "Plein écran";
+    b.setAttribute("aria-label", b.title);
   });
-  afficherTouches();
+  document.getElementById("ecran").addEventListener("click", (e) => {
+    if (e.target.closest("button") && !partie) sono?.bruit("frappe", { v: 0.4 });
+  });
   ecouterClavier();
   const champ = $("#entreprise");
   champ.oninput = () => nommer(champ.value);
@@ -86,14 +111,26 @@ function vue(v) {
     ecran.dataset.vue = v;
     if (v === "jeu") ecran.querySelector("#quitter").focus({ preventScroll: true });
     if (v === "bilan") $("#b-mention").focus({ preventScroll: true });
-    if (v === "accueil") $("#demarrer").focus({ preventScroll: true });
+    if (v === "accueil") $("#creer").focus({ preventScroll: true });
+    if (v === "creation") (constituee() ? $("#valider") : $("#entreprise")).focus({ preventScroll: true });
+    if (v === "chantiers") $("#niveaux-ecran").children[E.niveau].focus({ preventScroll: true });
   }
+  if (MENUS.includes(v)) E.etape = v;
   if (!scene) return;
-  const cadre = v === "accueil" ? $("#vitrine") : $("#scene-jeu");
-  if (scene.canvas.parentElement !== cadre) cadre.prepend(scene.canvas);
+  const glisse = MENUS.includes(v) && MENUS.includes(scene.vue),
+    large = innerWidth > 860 && innerWidth > innerHeight;
   scene.vue = v;
-  scene.cadrer(...(v === "accueil" ? [0, -0.035] : v === "jeu" ? [0, 0.04] : [innerWidth > 860 ? 0.25 : 0.12, 0]));
+  scene.cadrer(...{ accueil: [large ? 0.1 : 0, large ? -0.14 : -0.04], creation: [0, 0], chantiers: [0, large ? 0.18 : 0.2], jeu: [0, 0.04], bilan: [innerWidth > 860 ? 0.25 : 0.12, 0] }[v], glisse);
 }
+/** L'entreprise est constituée : un nom, et au moins une personne à bord. */
+const constituee = () => !!E.entreprise && presents().some((j) => !j.bot);
+/** Passe d'un menu à l'autre, depuis cet écran ou depuis le téléphone du chef. */
+function aller(v) {
+  if (E.phase !== "salon" || !MENUS.includes(v) || (v === "chantiers" && !constituee())) return;
+  vue(v);
+  actualiser();
+}
+const reculer = () => aller(MENUS[Math.max(0, MENUS.indexOf(E.etape) - 1)]);
 addEventListener("resize", () => scene && vue(document.getElementById("ecran").dataset.vue));
 
 /* ------------------------------------------------------------ entreprise */
@@ -127,6 +164,13 @@ function afficherClassement() {
         return li;
       }),
     );
+  }
+  // Tableau des scores de l'accueil : toujours cinq lignes, les places libres attendent.
+  const tableau = $("#classement .palmares");
+  for (let i = tableau.children.length; i < 5; i++) {
+    const li = Object.assign(document.createElement("li"), { className: "libre" });
+    for (const t of [rangTexte(i + 1), "Place à prendre", ""]) li.append(Object.assign(document.createElement("span"), { textContent: t }));
+    tableau.append(li);
   }
   $("#classement").classList.toggle("vide", !tout.length);
 }
@@ -219,6 +263,7 @@ function recevoir(lien, m) {
   if (m.t === "chef" && j.chef) {
     if (m.a === "niveau") choisir(m.v | 0);
     if (m.a === "entreprise") nommer(m.v);
+    if (m.a === "etape") aller(m.v);
     if (m.a === "lancer") lancer();
     if (m.a === "suivant") choisir(E.niveau + 1), lancer();
     if (m.a === "salon") auSalon();
@@ -264,37 +309,70 @@ function partir(lien) {
 }
 const presenter = (j) => envoyer(j, { t: "toi", file: j.file, chef: !!j.chef, nom: j.nom, phase: E.phase });
 
+/** Un quai par file : les visages de l'équipage, ou une place libre. */
+const dejaVus = new Set();
+function garnirQuai(f) {
+  const ul = $(`#equipes [data-file="${f}"] ul`),
+    l = [...E.joueurs.values()].filter((j) => j.file === f && !j.bot),
+    seul = l.length === 1,
+    autre = presents().some((j) => j.file !== f && !j.bot);
+  ul.previousElementSibling.querySelector("small").textContent = l.filter((j) => !j.absent).length;
+  // Rien n'a changé sur ce quai : on ne relance pas les animations.
+  const etat = JSON.stringify([autre, l.map((j) => [j.id, j.nom, !!j.chef, !!j.absent])]);
+  if (ul.dataset.etat === etat) return;
+  ul.dataset.etat = etat;
+  ul.dataset.n = Math.max(1, l.length);
+  ul.replaceChildren(
+    ...(l.length ? l : [null]).map((j) => {
+      const li = document.createElement("li");
+      li.innerHTML = j ? portrait(j.id) : PLACE_LIBRE;
+      li.className = j ? (j.chef ? "chef " : "") + (j.absent ? "absent" : "") + (j.local ? "local" : "") : "vide";
+      li.append(j ? j.nom : "Place libre");
+      const info = !j ? (autre ? "Sinon, un intérimaire s’en charge" : "En attente d’un téléphone") : j.absent ? "Déconnecté" : j.chef ? "Chef de chantier" : seul && !j.local ? "Connecté" : "";
+      if (info) li.append(Object.assign(document.createElement("em"), { textContent: info }));
+      if (j?.local && seul) li.insertAdjacentHTML("beforeend", touches(f));
+      if (j) {
+        li.dataset.id = j.id;
+        if (!dejaVus.has(j.id + f)) li.classList.add("arrive");
+        dejaVus.add(j.id + f);
+      }
+      return li;
+    }),
+  );
+}
+
 function actualiser() {
-  for (const f of ["G", "D"]) {
-    const ul = $(`#equipes [data-file="${f}"] ul`),
-      l = [...E.joueurs.values()].filter((j) => j.file === f && !j.bot);
-    ul.previousElementSibling.querySelector("small").textContent = l.filter((j) => !j.absent).length;
-    ul.replaceChildren(
-      ...(l.length ? l : [null]).map((j) => {
-        const li = document.createElement("li");
-        li.textContent = j ? j.nom + (j.chef ? " · Chef" : "") : "Intérimaire si la file reste libre";
-        li.className = j ? (j.chef ? "chef " : "") + (j.absent ? "absent" : "") : "vide";
-        if (j) li.dataset.id = j.id;
-        return li;
-      }),
-    );
-  }
-  const n = presents().filter((j) => !j.bot).length;
-  const charge = E.phase === "chargement";
-  $("#demarrer").disabled = charge || !scene || !E.entreprise;
-  $("#demarrer").textContent = charge ? "Préparation du chantier…" : n ? "Lancer le chantier" : "Jouer au clavier";
-  $("#clavier").hidden = !n;
+  garnirQuai("G");
+  garnirQuai("D");
+  const equipage = presents().filter((j) => !j.bot),
+    n = equipage.length;
+  const charge = E.phase === "chargement",
+    dejaLa = place(E.entreprise);
+  $("#creer").disabled = !scene;
+  $("#reprendre").hidden = !E.entreprise || !scene;
+  $("#reprendre").textContent = "Reprendre " + E.entreprise;
+  $("#valider").disabled = !scene || !constituee();
   $("#clavier").disabled = charge || !scene;
-  $("#niveaux-ecran").querySelectorAll("button").forEach((b) => (b.disabled = charge));
   $("#entreprise").disabled = charge || !scene;
-  if (scene) {
-    $("#aide-lancement").textContent = E.erreur || (E.muet ? "Cliquez sur le grand écran pour activer le son." : !E.entreprise ? "Indiquez le nom de votre entreprise pour jouer." : !n ? "Jouez seul ou à deux sur le même clavier." : n === 1 ? "Un intérimaire tiendra la file libre." : "");
-  }
+  $("#aide-creation").textContent = !E.entreprise
+    ? "Donnez un nom à votre entreprise."
+    : !n
+      ? "Il manque du monde : connectez un téléphone ou prenez le clavier."
+      : dejaLa
+        ? `Déjà ${distance(dejaLa.metres)} au compteur, ${rangTexte(dejaLa.rang)} au classement.`
+        : "";
+  $("#demarrer").disabled = charge || !scene || !constituee();
+  $("#demarrer").textContent = charge ? "Préparation…" : "Lancer le chantier";
+  $("#niveaux-ecran").querySelectorAll("button").forEach((b) => (b.disabled = charge));
+  $("#equipe-resume").disabled = charge;
+  $("#equipe-resume strong").textContent = E.entreprise + (n > 4 ? ` · ${n} joueurs` : "");
+  $("#equipe-resume .trombines").innerHTML = equipage.slice(0, 4).map((j) => portrait(j.id).replace("<svg", `<svg class="${j.file}"`)).join("");
+  $("#aide-lancement").textContent = E.erreur || (E.muet ? "Cliquez sur le grand écran pour activer le son." : !n ? "Plus personne à bord. Revenez à l’entreprise pour reconnecter un téléphone." : n === 1 ? "Un intérimaire tiendra la file libre." : "");
   $("#rejouer-ecran").disabled = $("#suivant-ecran").disabled = $("#retour-ecran").disabled = charge;
   $("#b-attente").hidden = !charge && !E.erreur && !E.muet;
   $("#b-attente").textContent = charge ? "Préparation du chantier…" : E.erreur || "Cliquez sur le grand écran pour activer le son.";
   $("#suivant-ecran").hidden = E.niveau >= NIVEAUX.length - 1;
-  salle?.diffuser({ t: "salon", n, niveau: E.niveau, phase: E.phase, muet: !!E.muet, erreur: E.erreur, entreprise: E.entreprise });
+  salle?.diffuser({ t: "salon", n, niveau: E.niveau, phase: E.phase, muet: !!E.muet, erreur: E.erreur, entreprise: E.entreprise, etape: E.etape });
 }
 
 function choisir(i) {
@@ -302,8 +380,6 @@ function choisir(i) {
   E.niveau = i;
   E.erreur = "";
   const n = NIVEAUX[i];
-  $("#vitrine-ambiance").textContent = `${n.nom} · ${n.tempo[0][1]} BPM`;
-  $("#vitrine").style.setProperty("--temps-battement", 60_000 / n.tempo[0][1] + "ms");
   [...$("#niveaux-ecran").children].forEach((b, k) => b.setAttribute("aria-pressed", k === i));
   if (E.phase === "salon") scene?.ambiance(n.decor);
   actualiser();
@@ -749,8 +825,9 @@ function auSalon() {
   scene.synchro = 0;
   scene.restaurer();
   scene.ambiance(NIVEAUX[E.niveau].decor);
+  // L'équipe a pu se vider pendant le chantier : on repasse alors par sa constitution.
+  vue(constituee() ? "chantiers" : "creation");
   actualiser();
-  vue("accueil");
 }
 
 /* ---------------------------------------------------------------- clavier */
@@ -765,22 +842,21 @@ const TOUCHES = {
 function basculerClavier() {
   E.clavier = !E.clavier;
   $("#clavier").setAttribute("aria-pressed", E.clavier);
-  $("#clavier").textContent = E.clavier ? "Retirer le clavier" : "Ajouter le clavier";
+  $("#clavier").textContent = E.clavier ? "Retirer le clavier" : "Jouer au clavier";
   for (const f of ["G", "D"])
-    if (E.clavier) E.joueurs.set("clavier" + f, { id: "clavier" + f, nom: f === "G" ? "Clavier, main gauche" : "Clavier, flèches", file: f, local: true, stats: vierge() });
+    if (E.clavier) E.joueurs.set("clavier" + f, { id: "clavier" + f, nom: f === "G" ? "Clavier gauche" : "Clavier droit", file: f, local: true, stats: vierge() });
     else E.joueurs.delete("clavier" + f);
   actualiser();
 }
-function afficherTouches() {
-  const azerty = /^fr/i.test(navigator.language);
-  $("#touches").innerHTML = `
-    <p><strong>File gauche</strong><br><kbd>S</kbd> taper / maintenir · <kbd>${azerty ? "Q" : "A"}</kbd> <kbd>D</kbd> glisser · <kbd>${azerty ? "Z" : "W"}</kbd> secouer</p>
-    <p><strong>File droite</strong><br><kbd>↓</kbd> taper / maintenir · <kbd>←</kbd> <kbd>→</kbd> glisser · <kbd>↑</kbd> secouer</p>
-    <p><strong>Virages</strong><br><kbd>${azerty ? "A" : "Q"}</kbd> <kbd>E</kbd> pencher à gauche / à droite</p>`;
+function touches(f) {
+  const azerty = /^fr/i.test(navigator.language),
+    [bas, gauche, droite, haut] = f === "D" ? ["↓", "←", "→", "↑"] : ["S", azerty ? "Q" : "A", "D", azerty ? "Z" : "W"];
+  return `<p><span><kbd>${bas}</kbd></span><span>taper, maintenir</span><span><kbd>${gauche}</kbd> <kbd>${droite}</kbd></span><span>glisser</span><span><kbd>${haut}</kbd></span><span>secouer</span><span><kbd>${azerty ? "A" : "Q"}</kbd> <kbd>E</kbd></span><span>pencher</span></p>`;
 }
 function ecouterClavier() {
   addEventListener("keydown", (e) => {
     if (e.code === "Escape" && partie) return auSalon();
+    if (e.code === "Escape" && !$("#invitation").open) return e.target.matches?.("input") ? e.target.blur() : reculer();
     if (e.altKey || e.ctrlKey || e.metaKey || e.target.matches?.("input, summary")) return;
     if (VIRAGES[e.code] && E.clavier) return e.preventDefault(), pencherClavier(VIRAGES[e.code]);
     const [f, a, s] = TOUCHES[e.code] || [];
@@ -805,6 +881,7 @@ function ecouterClavier() {
 /* ---------------------------------------------------------------- boucle */
 
 let hudAvant = 0;
+const demo = { t: 0, n: 0 };
 function boucle(ms) {
   requestAnimationFrame(boucle);
   const dt = Math.min(0.1, (ms - dernier) / 1000 || 0.016);
@@ -812,7 +889,15 @@ function boucle(ms) {
   const p = partie;
   const tous = presents();
   scene.penche = tous.length ? tous.reduce((s, j) => s + (j.penche || 0), 0) / tous.length : 0;
-  if (!p) return scene.maj({ dt });
+  if (!p) {
+    // Écran titre : la bourreuse travaille toute seule, un coup de chaque côté.
+    if (E.phase === "salon" && E.etape === "accueil" && !document.hidden && !mouvement.matches && ms - demo.t > 620) {
+      demo.t = ms;
+      scene.geste(demo.n % 2 ? "D" : "G", demo.n % 8 === 7 ? "long" : demo.n % 8 === 3 ? "double" : "tape", 1, true);
+      demo.n++;
+    }
+    return scene.maj({ dt });
+  }
   const t = maintenant(),
     b = p.niv.battement(t);
   if (!p.finie) {

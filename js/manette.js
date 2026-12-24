@@ -44,13 +44,17 @@ export function demarrer(codeUrl, mode) {
   $("#code").addEventListener("input", () => $("#code").removeAttribute("aria-invalid"));
   $("#changer").onclick = () => lien.envoyer({ t: "changer" });
   $("#secousse-active").onclick = activerSecousse;
+  $("#valider-societe").onclick = () => {
+    envoyerSociete();
+    lien.envoyer({ t: "chef", a: "etape", v: "chantiers" });
+  };
   $("#lancer").onclick = () => {
     envoyerSociete();
     lien.envoyer({ t: "chef", a: "lancer" });
   };
   // Le nom s'écrit sur le train pendant qu'on le tape.
   $("#societe").oninput = () => {
-    $("#lancer").disabled = !nettoyer($("#societe").value);
+    $("#lancer").disabled = $("#valider-societe").disabled = !nettoyer($("#societe").value);
     clearTimeout(frappeNom);
     frappeNom = setTimeout(envoyerSociete, 350);
   };
@@ -188,7 +192,11 @@ function recevoir(m) {
     // Le champ du chef suit l'écran, sauf pendant qu'il y écrit ; vide, il propose le dernier nom utilisé.
     if (document.activeElement !== $("#societe")) $("#societe").value = entreprise || memo.lire("societe");
     $("#niveau-mobile").textContent = niv.nom;
-    $("#lancer").disabled = charge || !nettoyer($("#societe").value);
+    $("#lancer").disabled = $("#valider-societe").disabled = charge || !nettoyer($("#societe").value);
+    // Le téléphone du chef suit l'écran : d'abord l'entreprise, ensuite le chantier.
+    const auChoix = m.etape === "chantiers";
+    $("#valider-societe").hidden = auChoix;
+    $("#lancer").hidden = $("#choix-mobile").hidden = !auChoix;
     $("#societe").disabled = charge;
     $("#rejouer").disabled = $("#suivant").disabled = $("#salon-retour").disabled = charge;
     // Le navigateur du grand écran n'ouvre le son qu'après un clic sur sa propre page.
@@ -199,7 +207,7 @@ function recevoir(m) {
       $("#fin-attente").textContent = charge ? "Préparation du chantier…" : m.erreur || (m.muet ? $("#avis-son").textContent : "En attente du chef de chantier.");
     }
     $("#lancer").textContent = charge ? "Préparation du chantier…" : "Lancer le chantier";
-    $("#attente").textContent = charge ? "Préparation du chantier…" : `${entreprise ? entreprise + " · " : ""}${niv.nom}. Le chef de chantier lance la partie.`;
+    $("#attente").textContent = charge ? "Préparation du chantier…" : !auChoix ? "Le chef de chantier prépare l’entreprise." : `${entreprise} · ${niv.nom}. Le chef de chantier lance la partie.`;
     if (m.phase === "salon" && partie) finirPartie();
     if (m.phase === "salon") vue("salon");
   }

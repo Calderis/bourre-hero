@@ -9,76 +9,71 @@
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ffcb55'/%3E%3Cpath d='M9 4h5v12l3 11H6l3-11zM18 4h5v12l3 11H15l3-11z' fill='%23101619'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="css/commun.css" />
     <link rel="stylesheet" href="css/ecran.css" />
+    <link rel="stylesheet" href="css/menus.css" />
     <link rel="stylesheet" href="css/manette.css" />
   </head>
   <body>
     <main id="ecran" data-vue="accueil" hidden>
-      <div id="scene-jeu" aria-hidden="true"></div>
-      <div id="accueil">
-        <div class="tableau">
-          <div class="barre-menu">
-            <p><span class="embleme" aria-hidden="true"></span> Jeu de rythme ferroviaire</p>
-            <button id="plein-ecran" class="discret" type="button">Plein écran</button>
-          </div>
-          <div class="grille-accueil">
-            <header class="titre-accueil cartouche-marque">
-              <h1><img class="logo-marque" src="images/ballast-hero.webp" alt="Ballast Hero" width="1200" height="806" /></h1>
-              <p id="slogan">Mettez le chantier en cadence.</p>
-            </header>
-            <section class="carte selection" aria-labelledby="titre-niveaux">
-              <h2 class="libelle" id="titre-niveaux">Choisir un chantier</h2>
-              <div id="niveaux-ecran" role="group" aria-labelledby="titre-niveaux"></div>
-              <input id="entreprise" maxlength="24" autocomplete="organization" spellcheck="false" aria-label="Nom de votre entreprise" placeholder="Nom de votre entreprise" />
-              <div id="actions">
-                <button id="demarrer" class="principal" disabled>Jouer au clavier</button>
-                <button id="clavier" class="secondaire" aria-pressed="false" hidden>Ajouter le clavier</button>
-              </div>
-              <p id="aide-lancement" role="status"></p>
-              <details id="aide-clavier">
-                <summary>Commandes clavier</summary>
-                <div id="touches"></div>
-              </details>
-            </section>
-            <figure id="vitrine" aria-label="Aperçu du chantier">
-              <canvas id="scene" aria-hidden="true"></canvas>
-              <figcaption class="vitrine-info">
-                <span class="tempo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-                <div>
-                  <p id="vitrine-ambiance" class="libelle"></p>
-                  <p>Bourreuse <strong>108-32 U</strong></p>
-                </div>
-              </figcaption>
-            </figure>
-            <aside id="embauche" class="carte">
-              <button id="ouvrir-qr" type="button" aria-label="Agrandir le QR code" title="Agrandir le QR code" disabled><span id="qr" aria-hidden="true"></span></button>
-              <div class="embauche-info">
-                <h2>Votre téléphone devient manette</h2>
-                <p>Scannez ce code pour prendre votre poste.</p>
-                <p id="code-salle"><span class="libelle">Code de salle</span> <strong>····</strong></p>
-                <p id="etat-salle" role="status">Ouverture de la salle…</p>
-              </div>
-              <details id="adresse" hidden>
-                <summary>Adresse Wi-Fi</summary>
-                <label for="adresse-champ">Adresse de cet ordinateur sur le réseau local</label>
-                <input id="adresse-champ" inputmode="url" autocomplete="off" spellcheck="false" placeholder="192.168.1.20:8080" />
-              </details>
-            </aside>
-            <div id="equipes" class="carte">
-              <h2 class="libelle">Équipage</h2>
-              <section data-file="G" aria-label="File gauche">
-                <h3><span>File gauche</span><small></small></h3><ul></ul>
-              </section>
-              <section data-file="D" aria-label="File droite">
-                <h3><span>File droite</span><small></small></h3><ul></ul>
-              </section>
-            </div>
-            <aside id="classement" class="carte vide">
-              <h2 class="libelle">Classement des entreprises</h2>
-              <ol class="palmares"></ol>
-            </aside>
-          </div>
+      <div id="scene-jeu" aria-hidden="true"><canvas id="scene"></canvas></div>
+
+      <button id="retour-menu" class="rond" type="button" aria-label="Retour" title="Retour (Échap)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5L7.5 12l7 7" /></svg></button>
+      <button id="plein-ecran" class="rond" type="button" aria-label="Plein écran" title="Plein écran"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg></button>
+
+      <section id="accueil" class="menu" aria-label="Accueil">
+        <h1><img class="logo-marque" src="images/ballast-hero.webp" alt="Ballast Hero" width="1200" height="806" /></h1>
+        <aside id="classement" class="panneau">
+          <h2>Meilleures entreprises</h2>
+          <ol class="palmares"></ol>
+          <p id="classement-vide">Aucun kilomètre bourré. La première place est libre.</p>
+        </aside>
+        <div class="appel">
+          <button id="creer" class="geant" type="button">Créer une entreprise</button>
+          <button id="reprendre" class="pastille" type="button" hidden></button>
         </div>
-      </div>
+        <p id="alerte" role="alert"></p>
+      </section>
+
+      <section id="creation" class="menu" aria-labelledby="titre-creation">
+        <h2 id="titre-creation" class="titre-menu">Créer une entreprise</h2>
+        <label class="enseigne"><span>Nom de l’entreprise</span>
+          <input id="entreprise" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Écrivez-le ici" />
+        </label>
+        <div id="equipes">
+          <section data-file="G" class="panneau quai" aria-label="File gauche">
+            <h3><span>File gauche</span><small></small></h3><ul></ul>
+          </section>
+          <div id="embauche" class="panneau">
+            <h3>Scannez pour jouer</h3>
+            <button id="ouvrir-qr" type="button" aria-label="Agrandir le QR code" title="Agrandir le QR code" disabled><span id="qr" aria-hidden="true"></span></button>
+            <p id="code-salle"><span>Code</span> <strong>····</strong></p>
+            <p id="etat-salle" role="status">Ouverture de la salle…</p>
+            <details id="adresse" hidden>
+              <summary>Adresse Wi-Fi</summary>
+              <label for="adresse-champ">Adresse de cet ordinateur sur le réseau local</label>
+              <input id="adresse-champ" inputmode="url" autocomplete="off" spellcheck="false" placeholder="192.168.1.20:8080" />
+            </details>
+          </div>
+          <section data-file="D" class="panneau quai" aria-label="File droite">
+            <h3><span>File droite</span><small></small></h3><ul></ul>
+          </section>
+        </div>
+        <footer>
+          <button id="clavier" class="pastille" type="button" aria-pressed="false">Jouer au clavier</button>
+          <button id="valider" class="geant" type="button" disabled>Valider l’entreprise</button>
+          <p id="aide-creation" role="status"></p>
+        </footer>
+      </section>
+
+      <section id="chantiers" class="menu" aria-labelledby="titre-niveaux">
+        <h2 id="titre-niveaux" class="titre-menu">Choisir un chantier</h2>
+        <div id="niveaux-ecran" role="group" aria-labelledby="titre-niveaux"></div>
+        <footer>
+          <button id="equipe-resume" class="pastille" type="button" title="Modifier l’entreprise"><span class="trombines" aria-hidden="true"></span><strong></strong></button>
+          <button id="demarrer" class="geant" type="button" disabled>Lancer le chantier</button>
+          <p id="aide-lancement" role="status"></p>
+        </footer>
+      </section>
+
       <dialog id="invitation" class="carte" aria-labelledby="titre-invitation">
         <h2 id="titre-invitation">Rejoindre le chantier</h2>
         <div id="grand-qr" aria-hidden="true"></div>
@@ -123,7 +118,7 @@
           <div id="b-actions">
             <button id="rejouer-ecran" class="principal">Recommencer</button>
             <button id="suivant-ecran" class="secondaire">Chantier suivant</button>
-            <button id="retour-ecran" class="secondaire">Retour au menu</button>
+            <button id="retour-ecran" class="secondaire">Choisir un chantier</button>
             <p id="b-attente" role="status" hidden></p>
           </div>
           <div id="b-societe" hidden>
@@ -183,6 +178,7 @@
               <summary><span class="libelle">Chantier choisi</span> <strong id="niveau-mobile"></strong></summary>
               <div id="niveaux" role="group" aria-label="Choix du niveau"></div>
             </details>
+            <button id="valider-societe" class="principal" type="button">Valider l’entreprise</button>
             <button id="lancer" class="principal" type="button">Lancer le chantier</button>
             <p id="avis-son" role="status" hidden>Cliquez sur le grand écran pour activer le son, puis relancez.</p>
           </div>

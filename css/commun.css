@@ -4,6 +4,8 @@
 @font-face { font-family: "Barlow"; font-weight: 400; src: url(../polices/barlow-latin-400-normal.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: "Barlow"; font-weight: 600; src: url(../polices/barlow-latin-600-normal.woff2) format("woff2"); font-display: swap; }
 
+@font-face { font-family: "Lilita One"; font-weight: 400; src: url(../polices/lilita-one-latin-400-normal.woff2) format("woff2"); font-display: swap; }
+
 :root {
   --fond: #181126;
   --carte: #261b40;
@@ -21,6 +23,8 @@
   --droite: #9cdeff;
   --illustration: url(../images/arcade-chantier.webp);
   --marque: "Big Shoulders Stencil", "Arial Narrow", Impact, sans-serif;
+  --titre: "Lilita One", "Arial Rounded MT Bold", "Arial Black", sans-serif;
+  --contour: #1c0f33;
   --etroit: "Barlow Condensed", "Arial Narrow", sans-serif;
   --rayon: 14px;
   color-scheme: dark;

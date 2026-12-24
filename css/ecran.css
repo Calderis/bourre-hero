@@ -19,136 +19,7 @@
   background: linear-gradient(180deg, #1a0e32b8, transparent 31%, transparent 65%, #1a0e3290);
 }
 
-#accueil {
-  position: absolute;
-  inset: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: var(--haut) var(--bord-d) var(--bas) var(--bord-g);
-  background:
-    radial-gradient(circle at center, #d0a6ff21 0 1px, transparent 1.4px) 2px 3px / 11px 11px,
-    radial-gradient(ellipse at 12% 2%, #442275, #26183f 50%, var(--fond) 86%);
-}
-.tableau { max-width: 1680px; margin-inline: auto; }
-.barre-menu { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: clamp(16px, 2.7vh, 30px); }
-.barre-menu p { display: flex; align-items: center; gap: 12px; color: var(--papier); font: 700 16px/1.1 var(--etroit); letter-spacing: 0.08em; text-transform: uppercase; }
-.barre-menu .discret { padding-inline: 16px; }
-.grille-accueil {
-  display: grid;
-  grid-template-columns: minmax(248px, 0.94fr) minmax(285px, 1.22fr) minmax(208px, 0.82fr);
-  grid-template-areas: "titre vitrine vitrine" "choix vitrine vitrine" "choix embauche equipes";
-  grid-template-rows: auto minmax(220px, 1fr) auto;
-  gap: clamp(12px, 1.4vw, 22px);
-  min-height: calc(100dvh - var(--haut) - var(--bas) - 74px);
-}
-.titre-accueil {
-  grid-area: titre;
-  padding: clamp(6px, 1.1vw, 16px);
-}
-.titre-accueil .logo-marque { max-height: clamp(145px, 24vh, 240px); }
-#slogan { margin-top: 6px; color: var(--papier); text-align: center; font: 700 clamp(17px, 1.65vw, 23px)/1.14 var(--etroit); }
-.selection {
-  grid-area: choix;
-  padding: clamp(12px, 1.3vw, 20px);
-  align-self: stretch;
-  background: linear-gradient(165deg, #392358, var(--carte) 54%);
-}
-.selection > h2 { color: var(--jaune); }
-#niveaux-ecran { display: grid; gap: 4px; margin-block: 10px 12px; }
-#niveaux-ecran button, #niveaux button {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 2px 8px;
-  min-height: 47px;
-  padding: 5px 9px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  text-align: left;
-}
-#niveaux-ecran b, #niveaux b { font: 700 22px/1 var(--etroit); }
-#niveaux-ecran span { grid-column: 1; color: var(--attenue); font-size: 13px; line-height: 1.22; }
-#niveaux-ecran i { grid-row: 1 / 3; grid-column: 2; display: flex; align-items: end; gap: 3px; }
-#niveaux-ecran u { width: 4px; height: calc(6px + 2.5px * var(--barre)); border-radius: 1px; background: #9178b0; }
-#niveaux-ecran u.oui { background: var(--jaune); }
-:is(#niveaux-ecran, #niveaux) button:hover { background: var(--relief); }
-:is(#niveaux-ecran, #niveaux) [aria-pressed="true"], :is(#niveaux-ecran, #niveaux) [aria-pressed="true"]:hover {
-  border-color: #ffd289;
-  background: linear-gradient(100deg, #ffc56c, #ffa36d);
-  color: var(--encre);
-}
-:is(#niveaux-ecran, #niveaux) [aria-pressed="true"] span { color: #382241; }
-#niveaux-ecran [aria-pressed="true"] u { background: #84516b; }
-#niveaux-ecran [aria-pressed="true"] u.oui { background: var(--encre); }
-#actions { display: grid; gap: 8px; }
-#entreprise { width: 100%; min-height: 44px; margin-bottom: 8px; padding: 6px 11px; border: 1px solid #8d6cae; border-radius: 6px; background: var(--fond); color: var(--papier); font: 700 20px/1 var(--etroit); }
-#entreprise::placeholder { color: var(--attenue); }
-#aide-lancement { margin-top: 9px; color: var(--attenue); font-size: 14px; }
-#aide-lancement:empty { display: none; }
-#aide-clavier { border-top: 1px solid var(--bord); margin-top: 12px; padding-top: 8px; }
-#aide-clavier summary { padding-block: 4px; font-size: 15px; color: var(--attenue); }
-#touches { display: grid; gap: 8px; margin-top: 8px; font-size: 14px; }
-
-#vitrine {
-  grid-area: vitrine;
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  min-height: 300px;
-  border: 2px solid #ae82ee;
-  border-radius: var(--rayon);
-  background: radial-gradient(ellipse at 65% 34%, #644091, transparent 72%), var(--fond);
-  box-shadow: 0 5px #1a0f2d, 0 0 22px #b464ff24;
-}
-#vitrine::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(0deg, #1c102de8, #3111493d 30%, transparent 60%);
-}
-.vitrine-info {
-  position: absolute;
-  z-index: 1;
-  bottom: clamp(12px, 2vw, 23px);
-  left: clamp(12px, 2vw, 23px);
-  display: flex;
-  align-items: center;
-  gap: clamp(7px, 1.3vw, 15px);
-  max-width: calc(100% - 24px);
-  padding: 8px clamp(10px, 1.5vw, 18px);
-  border: 1px solid #cfa8ff;
-  border-radius: 8px;
-  background: #271740ef;
-  box-shadow: 3px 3px #150c25;
-}
-#vitrine-ambiance { color: var(--jaune); }
-.vitrine-info p:last-child { margin-top: 2px; font: 600 clamp(22px, 2.9vw, 39px)/1.05 var(--etroit); }
-.tempo { display: flex; flex: none; align-items: end; gap: 3px; height: 23px; }
-.tempo i { width: 3px; height: 54%; border-radius: 2px; background: var(--orange); transform-origin: bottom; animation: battement var(--temps-battement, 620ms) ease-out infinite; }
-.tempo i:nth-child(2) { height: 90%; animation-delay: -100ms; }
-.tempo i:nth-child(3) { height: 70%; animation-delay: -200ms; }
-.tempo i:nth-child(4) { height: 45%; animation-delay: -300ms; }
-@keyframes battement { 0% { transform: scaleY(1); } 55%, 100% { transform: scaleY(0.55); } }
-
-#embauche {
-  grid-area: embauche;
-  display: grid;
-  grid-template-columns: clamp(88px, 8.6vw, 135px) minmax(0, 1fr);
-  gap: 8px clamp(12px, 1.25vw, 20px);
-  align-items: center;
-  padding: clamp(12px, 1.25vw, 18px);
-  color-scheme: light;
-  background: #ffebca;
-  border-color: #ffc97d;
-  color: var(--encre);
-}
-#embauche :focus-visible { outline-color: #5b327e; }
-#ouvrir-qr { position: relative; display: block; padding: 0; border-radius: 7px; }
-#ouvrir-qr:not(:disabled) { cursor: zoom-in; }
-#ouvrir-qr:not(:disabled)::after { content: "+"; position: absolute; right: -5px; bottom: -5px; display: grid; place-items: center; width: 23px; height: 23px; border-radius: 5px; background: var(--jaune); color: var(--encre); font: 700 20px/1 var(--etroit); }
-#qr, #grand-qr { display: block; aspect-ratio: 1; background: #fff; padding: 3px; border-radius: 7px; }
-#qr:empty { background: repeating-linear-gradient(135deg, #223034 0 7px, #1d272b 7px 14px); }
+:is(#qr, #grand-qr) { display: block; aspect-ratio: 1; background: #fff; padding: 3px; border-radius: 7px; }
 :is(#qr, #grand-qr) svg { display: block; width: 100%; height: 100%; }
 #invitation { width: min(91vw, 430px); max-height: 94dvh; padding: clamp(12px, 2.5vw, 26px); text-align: center; color: var(--papier); }
 #invitation::backdrop { background: #080d11d9; }
@@ -157,31 +28,6 @@
 #invitation p { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 7px 12px; }
 #grand-code { color: var(--jaune); font: 700 36px/1 var(--etroit); letter-spacing: 0.13em; text-transform: uppercase; }
 #fermer-qr { margin-top: 12px; }
-.embauche-info h2 { font: 700 clamp(20px, 2vw, 27px)/1.06 var(--etroit); }
-.embauche-info > p:not(#code-salle) { margin-top: 5px; color: #50395c; font-size: 14px; }
-#code-salle { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; margin-top: 6px; }
-#code-salle .libelle { color: #50395c; }
-#code-salle strong { color: #591d83; font: 700 28px/1.05 var(--etroit); letter-spacing: 0.14em; text-transform: uppercase; }
-#etat-salle::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 6px 1px 0; border-radius: 50%; background: #b25621; }
-#etat-salle.ok::before { background: #24744d; }
-#adresse { grid-column: 1 / -1; color: #50395c; font-size: 14px; }
-#adresse label { display: block; margin-block: 7px 4px; }
-#adresse input { width: 100%; height: 44px; padding-inline: 10px; border: 1px solid var(--bord); border-radius: 6px; background: #fff7e9; }
-
-#equipes { grid-area: equipes; display: grid; align-content: start; gap: 9px; padding: clamp(12px, 1.25vw, 18px); background: linear-gradient(155deg, #442c69, var(--carte) 75%); }
-#equipes section { --file: var(--gauche); border-left: 2px solid var(--file); padding-left: 9px; }
-#equipes section[data-file="D"] { --file: var(--droite); }
-#equipes h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; color: var(--file); font: 700 19px/1.1 var(--etroit); }
-#equipes h3 small { font-size: 14px; color: var(--attenue); }
-#equipes ul { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; max-height: 5.2em; overflow-y: auto; }
-#equipes li { overflow-wrap: anywhere; padding: 3px 7px; border-radius: 4px; background: var(--relief); font-size: 14px; }
-#equipes li.chef { color: var(--jaune); }
-#equipes li.absent { color: var(--attenue); text-decoration: line-through; }
-#equipes li.vide { background: none; color: var(--attenue); padding: 0; }
-#equipes li.bouge { animation: bouge 0.3s; }
-@keyframes bouge { 40% { background: #526565; transform: translateY(-2px); } }
-#classement { grid-column: 2 / -1; padding: 12px 16px; }
-#classement.vide { display: none; }
 .palmares { display: grid; gap: 3px; margin-top: 6px; }
 .palmares li { display: grid; grid-template-columns: 2em minmax(0, 1fr) auto; gap: 7px; padding: 4px 8px; border-radius: 5px; background: var(--relief); font: 600 18px/1.1 var(--etroit); font-variant-numeric: tabular-nums; }
 .palmares li span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -189,7 +35,6 @@
 
 #hud, #bilan { display: none; }
 #ecran[data-vue="jeu"] #hud, #ecran[data-vue="bilan"] #bilan { display: block; }
-#ecran:not([data-vue="accueil"]) #accueil, #ecran[data-vue="accueil"] #scene-jeu { display: none; }
 #hud { position: absolute; inset: 0; pointer-events: none; }
 .hud-haut {
   position: absolute;
@@ -278,36 +123,7 @@
 #b-distance { font: 700 21px/1.15 var(--etroit); }
 #b-relance { color: var(--attenue); }
 
-@media (max-width: 970px) {
-  #classement { grid-column: 1 / -1; }
-  .grille-accueil {
-    grid-template-columns: minmax(240px, 0.95fr) minmax(300px, 1.4fr);
-    grid-template-areas: "titre vitrine" "choix vitrine" "equipes embauche";
-  }
-}
-@media (min-width: 1150px) {
-  #actions:has(#clavier:not([hidden])) { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
-}
-@media (max-height: 730px) and (min-width: 591px) {
-  #ecran { --marge: clamp(10px, 1.35vw, 18px); }
-  .barre-menu { margin-bottom: 12px; }
-  .grille-accueil { grid-template-rows: auto minmax(125px, 1fr) auto; gap: 12px; min-height: calc(100dvh - var(--haut) - var(--bas) - 56px); }
-  .titre-accueil { display: flex; align-items: center; gap: 8px; padding: 5px 10px; }
-  .titre-accueil h1 { flex: 1.85; }
-  .titre-accueil .logo-marque { max-height: 110px; }
-  #slogan { flex: 1; margin: 0; text-align: left; }
-  #vitrine { min-height: 0; }
-  .selection { padding: 10px 12px; }
-  #niveaux-ecran { gap: 2px; margin-block: 6px 9px; }
-  #niveaux-ecran button { min-height: 44px; padding-block: 4px; }
-  #niveaux-ecran b { font-size: 20px; }
-  #aide-clavier { margin-top: 8px; padding-top: 4px; }
-}
 @media (max-width: 590px) {
-  .grille-accueil { grid-template-columns: minmax(0, 1fr); grid-template-areas: "titre" "vitrine" "choix" "embauche" "equipes"; grid-template-rows: auto; }
-  .titre-accueil .logo-marque { max-height: clamp(125px, 40vw, 205px); }
-  #vitrine { min-height: 0; aspect-ratio: 1.9; }
-  #embauche { grid-template-columns: 93px minmax(0, 1fr); }
   #ecran[data-vue="jeu"] { --marge: 8px; }
   .hud-haut { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   #quitter { grid-area: 2 / 2; justify-self: end; }
@@ -324,8 +140,7 @@
   #annonce { top: max(38%, 115px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tempo i { animation: none; }
-  #equipes li.bouge, #annonce.vu { animation-timing-function: step-end; }
+  #annonce.vu { animation-timing-function: step-end; }
   #annonce.vu { opacity: 1; animation-name: annonce-calme; }
   #jauges b { transition: none; }
   @keyframes annonce-calme { from { opacity: 1; } to { opacity: 0; } }

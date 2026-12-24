@@ -118,6 +118,7 @@ export class Scene3D {
     this.vue = "accueil";
     this.horloge = 0;
     this.cadrage = [0, 0];
+    this.vise = [0, 0];
     this.taille = [0, 0];
     this.mesure = { n: 0, s: 0 };
     this.p = new THREE.Vector3(41, 6, 15);
@@ -370,15 +371,17 @@ export class Scene3D {
     this.semer(60);
     for (let i = 0; i < 90; i++) this.fumee.emettre(h(3, 31), h(1, 3), h(-1.2, 1.2), h(-1, 1), h(1, 4), h(-2, 2), { vie: h(1.5, 3.5), taille: h(0.6, 1.2), croit: 1.4, couleur: Math.random() < 0.5 ? "#3a3836" : "#77716a", a: 0.55, frein: 0.8 });
   }
-  /** Geste d'essai au salon. */
-  geste(file, k, sens) {
+  /** Geste d'essai au salon. En démo, la caisse reste rigide : répétée, sa compression ferait scintiller les tôles. */
+  geste(file, k, sens, demo = false) {
     const t = this.horloge + 0.13,
       code = { tape: "t", double: "d", long: "h", glisse: "g", secoue: "s" }[k];
     if (!code) return;
     const n = { i: -1 - Math.random(), k: code, t, tf: t + (code === "h" ? 1.1 : code === "s" ? 0.5 : 0), file, sens: sens || 1 };
     this.libres.push(n);
     setTimeout(() => {
+      const bosse = this.bosse;
       this.reussite(n, 3, 1);
+      if (demo) this.bosse = bosse;
       if (code === "h") this.gerbe(file === "D" ? 0.75 : -0.75, 1);
     }, code === "s" ? 420 : 130);
   }
@@ -655,8 +658,10 @@ export class Scene3D {
       const a = 0.66 + (calme ? 0 : Math.sin(H * 0.11) * 0.09);
       const distance = this.vue === "bilan" ? 29 : 35;
       v = { p: [21 + distance * Math.cos(a), 6.1, distance * Math.sin(a)], c: [21, 1.75, -0.75], f: 33 };
-      coupe = this.plan.cle !== this.vue;
-      this.plan = { cle: this.vue };
+      // Les menus partagent un seul plan : d'un écran à l'autre, l'image glisse au lieu de couper.
+      const cle = this.vue === "bilan" ? "bilan" : "menu";
+      coupe = this.plan.cle !== cle;
+      this.plan = { cle };
     }
     const k = coupe ? 1 : 1 - Math.exp(-dt * 7);
     this.p.lerp(this.V.set(...v.p), k);
@@ -674,8 +679,9 @@ export class Scene3D {
     this.decor.dome.position.copy(this.camera.position);
   }
   /** Décale l'image pour laisser la place aux panneaux (fractions de la largeur et de la hauteur). */
-  cadrer(x, y) {
-    this.cadrage = [x, y];
+  cadrer(x, y, glisse = false) {
+    this.vise = [x, y];
+    if (!glisse || mouvement.matches) this.cadrage = [x, y];
     this.taille = [0, 0];
   }
 
@@ -686,14 +692,15 @@ export class Scene3D {
     if (w !== this.taille[0] || ht !== this.taille[1]) {
       this.taille = [w, ht];
       this.camera.aspect = w / ht;
-      this.camera.setViewOffset(w, ht, -this.cadrage[0] * w, this.cadrage[1] * ht, w, ht);
       this.rendu.setPixelRatio(this.ratio);
       this.rendu.setSize(w, ht, false);
       this.compo.setPixelRatio(this.ratio);
       this.compo.setSize(w, ht);
       this.fumee.mat.uniforms.echelle.value = this.feu.mat.uniforms.echelle.value = ht * this.ratio * 1.45;
     }
-    this.camera.updateProjectionMatrix();
+    const k = 1 - Math.exp(-dt * 6);
+    this.cadrage = this.cadrage.map((v, i) => v + (this.vise[i] - v) * k);
+    this.camera.setViewOffset(w, ht, -this.cadrage[0] * w, this.cadrage[1] * ht, w, ht);
     if (!this.rendu.shadowMap.autoUpdate) {
       this.imagesOmbre = ((this.imagesOmbre || 0) + 1) % 3;
       if (this.imagesOmbre === 0) this.rendu.shadowMap.needsUpdate = true;
