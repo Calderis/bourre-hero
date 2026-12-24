@@ -3,7 +3,8 @@ import { GESTES } from "./partition.js";
 import { COULEURS, ENCRE, picto, chevrons } from "./dessin.js";
 import { NOTES_TEXTE, SEUIL } from "./juge.js";
 
-const POLICE = '"Barlow Condensed", "Arial Narrow", sans-serif';
+const POLICE = '"Lilita One", "Arial Black", sans-serif';
+const CONTOUR = "#1c0f33";
 const mouvement = matchMedia("(prefers-reduced-motion: reduce)");
 const TEINTES = ["#ffa0a6", "#d9c4fa", "#a1f2c3", "#ffe35c"];
 
@@ -57,9 +58,9 @@ export class Piste {
       this.largeur = w;
       this.hauteur = h;
       this.fond = this.g.createLinearGradient(0, 0, 0, h);
-      this.fond.addColorStop(0, "#39245b");
-      this.fond.addColorStop(0.55, "#26183d");
-      this.fond.addColorStop(1, "#181126");
+      this.fond.addColorStop(0, "#6a35c9");
+      this.fond.addColorStop(0.5, "#43239c");
+      this.fond.addColorStop(1, "#2a1670");
     }
     return [w, h];
   }
@@ -128,25 +129,25 @@ export class Piste {
       for (const p of l.toReversed()) g.lineTo(p.x + x1 * p.s, p.y);
       g.fill();
     };
-    g.fillStyle = "#302344";
+    g.fillStyle = "#331a72";
     ruban(-demi * 1.25, demi * 1.25);
     const boucle = this.recul * 2;
     for (const [x, b, r, v] of this.cailloux) {
       const p = proj(ici - 0.8 + ((((b * boucle - ici) % boucle) + boucle) % boucle));
       if (p.z > 1.5) continue;
-      g.fillStyle = v > 0.5 ? "#45335f" : "#291d3b";
+      g.fillStyle = v > 0.5 ? "#4c2e95" : "#28135c";
       g.fillRect(p.x + (x - 0.5) * demi * 2.4 * p.s, p.y, 7 * r * p.s, 4 * r * p.s);
     }
     // Traverses au demi-temps
     for (let b = Math.ceil(ici * 2 - 2) / 2; b < ici + this.recul * 1.5; b += 0.5) {
       const p = proj(b),
         fort = Number.isInteger(b);
-      g.fillStyle = fort ? "#655278" : "#4d3e64";
+      g.fillStyle = fort ? "#7650c4" : "#543597";
       g.fillRect(p.x - demi * 0.98 * p.s, p.y - 5 * p.s, demi * 1.96 * p.s, 10 * p.s);
     }
     // Rails : verts quand on prend bien le virage, rouges quand on le laisse filer
     const large = virage?.actif ? 9 : 6.5;
-    g.fillStyle = !virage?.actif ? "#c9ced1" : cale ? "#46d389" : "#ff6a5e";
+    g.fillStyle = !virage?.actif ? "#e6dcfb" : cale ? "#46d389" : "#ff6a5e";
     for (const c of [-1, 1]) ruban(c * demi * 0.66 - large, c * demi * 0.66 + large);
 
     // Ligne de frappe et bourroirs
@@ -158,15 +159,19 @@ export class Piste {
       demiZone = demi * 1.065;
     g.fillStyle = touche;
     g.globalAlpha = 0.12 + 0.32 * Math.max(enfonce, tenu ? 1 : 0);
-    g.fillRect(-demiZone, yFrappe - 29, demiZone * 2, 58);
+    g.beginPath();
+    g.roundRect(-demiZone, yFrappe - 29, demiZone * 2, 58, 16);
+    g.fill();
     g.globalAlpha = 1;
     g.strokeStyle = touche;
-    g.lineWidth = impact?.grade === 3 ? 3 : 2;
     g.beginPath();
-    g.roundRect(-demiZone, yFrappe - 29, demiZone * 2, 58, 8);
+    g.roundRect(-demiZone, yFrappe - 29, demiZone * 2, 58, 16);
+    g.strokeStyle = CONTOUR;
+    g.lineWidth = 10;
     g.stroke();
-    g.fillRect(-demiZone - 3, yFrappe - 3, 17, 6);
-    g.fillRect(demiZone - 14, yFrappe - 3, 17, 6);
+    g.strokeStyle = touche;
+    g.lineWidth = impact?.grade === 3 ? 6 : 4;
+    g.stroke();
     if (!calme && impact?.grade >= 2) this.etincelles(demi, yFrappe, impact, (ms - impact.quand) / 250);
 
     // Notes, du fond vers l'avant
@@ -202,9 +207,14 @@ export class Piste {
     // Têtes de bourrage de part et d'autre
     const plonge = tenu ? 1 : calme ? 0 : enfonce;
     for (const c of [-1, 1]) {
-      g.fillStyle = "#ff905a";
       const x = c * demi * 0.96;
-      g.fillRect(x - 7, yFrappe - 72 + plonge * 21, 14, 33);
+      g.fillStyle = "#ff7a3d";
+      g.strokeStyle = CONTOUR;
+      g.lineWidth = 4;
+      g.beginPath();
+      g.roundRect(x - 8, yFrappe - 74 + plonge * 21, 16, 35, 5);
+      g.stroke();
+      g.fill();
       g.fillStyle = "#c9b9d8";
       g.fillRect(x - 3, yFrappe - 40 + plonge * 21, 6, 21);
       g.beginPath();
@@ -219,13 +229,14 @@ export class Piste {
     this.textes(W, H, yFrappe, ev, inverse, ms, ici, t, calme);
     if (virage) this.balise(W, H, virage, penche, cale, ici, ms, inverse);
     if (rouge) {
-      g.lineWidth = 4;
-      g.strokeStyle = "#ff9a90";
-      g.strokeRect(2, 2, W - 4, H - 4);
-      g.fillStyle = "#512824";
-      g.fillRect(W / 2 - 67, 8, 134, 26);
-      g.fillStyle = "#ffbab2";
-      this.phrase("Machine fragile", W / 2, 21, 125, 18);
+      g.lineWidth = 6;
+      g.strokeStyle = "#ff5d6e";
+      g.strokeRect(3, 3, W - 6, H - 6);
+      this.plaque(W / 2 - 78, 10, 156, 32, "#ff5d6e", 11);
+      g.fillStyle = CONTOUR;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      this.phrase("Machine fragile", W / 2, 26, 140, 17);
     }
   }
   note(x, p, demi, prochaine, phase, inverse) {
@@ -236,22 +247,23 @@ export class Piste {
     const y = p.y + (x.k === "s" && prochaine ? Math.sin(phase * 40) * 3 * s : 0);
     g.save();
     g.translate(p.x, y);
-    g.fillStyle = "#0008";
+    // Touche en relief : tranche d'encre dessous, contour épais, liseré clair sur la prochaine.
+    g.fillStyle = CONTOUR;
     g.beginPath();
-    g.roundRect(-l / 2, -h / 2 + 5 * s, l, h, 7 * s);
+    g.roundRect(-l / 2 - 4 * s, -h / 2 - 4 * s, l + 8 * s, h + 14 * s, 17 * s);
     g.fill();
     g.fillStyle = COULEURS[x.k];
     g.beginPath();
-    g.roundRect(-l / 2, -h / 2, l, h, 7 * s);
+    g.roundRect(-l / 2, -h / 2, l, h, 13 * s);
     g.fill();
     if (prochaine) {
-      g.lineWidth = 2 * s;
-      g.strokeStyle = "#fff5db";
+      g.lineWidth = 4 * s;
+      g.strokeStyle = "#fff";
       g.stroke();
     }
     if (inverse) g.scale(1, -1);
     const texte = GESTES[x.k].ordre;
-    g.font = `700 ${34 * s}px ${POLICE}`;
+    g.font = `400 ${31 * s}px ${POLICE}`;
     g.textBaseline = "middle";
     const lt = g.measureText(texte).width,
       c = 40 * s,
@@ -278,7 +290,9 @@ export class Piste {
     g.lineWidth = 8 * (1 - a) + 1;
     const l = demi * 1.8 * (1 + a * 0.25),
       h = 58 * (1 + a * 1.2);
-    g.strokeRect(p.x - l / 2, p.y - h / 2, l, h);
+    g.beginPath();
+    g.roundRect(p.x - l / 2, p.y - h / 2, l, h, 16);
+    g.stroke();
     g.globalAlpha = 1;
   }
   /** Panneau de virage : de quel côté pencher, et une bille qui roule comme le téléphone. */
@@ -296,12 +310,10 @@ export class Piste {
     if (v.puis && ici > v.b + v.l - 2) texte = v.puis < 0 ? "PUIS À GAUCHE" : "PUIS À DROITE";
     else if (d !== null && v.actif) texte = NOTES_TEXTE[d];
     const vert = v.actif && (d === null ? cale : d > 0),
-      fond = vert ? "#178a4b" : alerte || d === 0 ? "#c3221c" : "#f2b90f",
-      encre = fond === "#f2b90f" ? "#1f2427" : "#fff";
-    g.fillStyle = "#1f2427";
-    g.fillRect(x - 4, y - 4, l + 8, h + 38);
-    g.fillStyle = fond;
-    g.fillRect(x, y, l, h);
+      fond = vert ? "#a1f2c3" : alerte || d === 0 ? "#ff7c88" : "#ffe35c",
+      encre = CONTOUR;
+    this.plaque(x, y, l, h + 34, "#4a2a92", 16);
+    this.plaque(x, y, l, h, fond, 16);
     const place = h * 1.7,
       sens = v.puis && ici > v.b + v.l - 2 ? v.puis : v.sens;
     chevrons(g, sens < 0 ? x + place / 2 + 6 : x + l - place / 2 - 6, y + h / 2, h * 0.56, sens, 3, encre, mouvement.matches ? 0 : ms / 600);
@@ -315,13 +327,17 @@ export class Piste {
       cx = W / 2,
       z0 = cx + v.sens * demi * SEUIL,
       z1 = cx + v.sens * demi;
-    g.fillStyle = "#4a5256";
-    g.fillRect(cx - demi, cy - 5, demi * 2, 10);
+    g.fillStyle = CONTOUR;
+    g.beginPath();
+    g.roundRect(cx - demi, cy - 6, demi * 2, 12, 6);
+    g.fill();
     g.fillStyle = "#46d389";
-    g.fillRect(Math.min(z0, z1), cy - 8, Math.abs(z1 - z0), 16);
+    g.beginPath();
+    g.roundRect(Math.min(z0, z1), cy - 8, Math.abs(z1 - z0), 16, 8);
+    g.fill();
     g.fillStyle = "#fff";
-    g.strokeStyle = "#1f2427";
-    g.lineWidth = 3;
+    g.strokeStyle = CONTOUR;
+    g.lineWidth = 4;
     g.beginPath();
     g.arc(cx + penche * demi, cy, 11, 0, 7);
     g.fill();
@@ -349,24 +365,18 @@ export class Piste {
     g.textBaseline = "middle";
     if (t < 0) {
       const y = H * 0.41;
-      g.fillStyle = "#201330f5";
-      g.beginPath();
-      const l = Math.min(W - 16, 280);
-      g.roundRect((W - l) / 2, y - 45, l, 97, 9);
-      g.fill();
-      g.strokeStyle = "#ba90dc";
-      g.lineWidth = 2;
-      g.stroke();
+      const l = Math.min(W - 24, 300);
+      this.plaque((W - l) / 2, y - 48, l, 103, "#4a2a92", 20);
       g.fillStyle = TEINTES[3];
       this.phrase(String(Math.min(3, Math.ceil(-t / 0.8))), W / 2, y - 15, l - 20, 46);
       g.fillStyle = "#f7f3e8";
-      this.phrase("Jouez quand la note atteint la ligne", W / 2, y + 26, l - 20, 22);
+      this.phrase("Jouez quand la note atteint la ligne", W / 2, y + 26, l - 26, 18);
     }
     const v = this.verdicts[0];
     if (t >= 0 && (!v || ms - v.quand >= 650)) {
       const y = Math.min(H - 16, yFrappe + 50);
-      g.fillStyle = TEINTES[3];
-      this.phrase("Ligne de frappe", W / 2, inverse ? H - y : y, W - 24, 19);
+      g.fillStyle = "#dccffa";
+      this.phrase("Ligne de frappe", W / 2, inverse ? H - y : y, W - 24, 16);
     }
     if (v) {
       const a = (ms - v.quand) / 650;
@@ -378,27 +388,21 @@ export class Piste {
         const bas = Math.min(H - taille / 2 - 7, yFrappe + 37 + taille / 2);
         const y = (inverse ? H - bas : bas) + (calme ? 0 : (inverse ? -1 : 1) * Math.max(0, 1 - a * 7) * 4);
         const texte = NOTES_TEXTE[v.grade] + (v.gain ? " +" + v.gain : "") + (compact && v.detail ? " · " + v.detail : "");
-        g.font = `700 ${taille}px ${POLICE}`;
+        g.font = `400 ${taille}px ${POLICE}`;
         const l = Math.min(W - 14, g.measureText(texte).width + 25), h = taille + 8;
         g.save();
         g.translate(W / 2, y);
         if (!calme && v.grade === 3) g.rotate(-0.027);
-        g.beginPath();
-        g.roundRect(-l / 2, -h / 2, l, h, 5);
-        g.lineWidth = 3;
-        g.strokeStyle = "#21142d";
-        g.fillStyle = TEINTES[v.grade];
-        g.stroke();
-        g.fill();
-        g.fillStyle = "#21142d";
+        this.plaque(-l / 2, -h / 2, l, h, TEINTES[v.grade], 14);
+        g.fillStyle = CONTOUR;
         this.phrase(texte, 0, 0, l - 14, taille);
         g.restore();
         if (v.detail && !compact) {
-          g.font = `600 21px ${POLICE}`;
+          g.font = `400 18px ${POLICE}`;
           g.lineWidth = 6;
           const yDetail = y + (inverse ? -1 : 1) * (taille / 2 + 12);
-          g.strokeStyle = "#21142d";
-          g.fillStyle = "#fff3dc";
+          g.strokeStyle = CONTOUR;
+          g.fillStyle = "#fff";
           g.strokeText(v.detail, W / 2, yDetail);
           g.fillText(v.detail, W / 2, yDetail);
         }
@@ -413,7 +417,7 @@ export class Piste {
         g.fillRect(W * 0.08, H * 0.16, W * 0.84, H * 0.4 * ouvert);
         g.fillStyle = "#1d2124";
         if (ouvert > 0.9) {
-          g.font = `700 52px ${POLICE}`;
+          g.font = `400 52px ${POLICE}`;
           g.fillText("RÉUNION", W / 2, H * 0.3);
           this.phrase("Continuez, je regarde", W / 2, H * 0.4, W * 0.76, 26);
         }
@@ -425,10 +429,22 @@ export class Piste {
       }
     }
   }
+  /** Panneau plein, cerné d'encre et posé sur sa tranche. */
+  plaque(x, y, l, h, couleur, rayon) {
+    const g = this.g;
+    g.fillStyle = CONTOUR;
+    g.beginPath();
+    g.roundRect(x - 4, y - 4, l + 8, h + 12, rayon + 4);
+    g.fill();
+    g.fillStyle = couleur;
+    g.beginPath();
+    g.roundRect(x, y, l, h, rayon);
+    g.fill();
+  }
   phrase(t, x, y, large, taille) {
-    this.g.font = `700 ${taille}px ${POLICE}`;
+    this.g.font = `400 ${taille}px ${POLICE}`;
     const l = this.g.measureText(t).width;
-    if (l > large) this.g.font = `700 ${(taille * large) / l}px ${POLICE}`;
+    if (l > large) this.g.font = `400 ${(taille * large) / l}px ${POLICE}`;
     this.g.fillText(t, x, y);
   }
 }

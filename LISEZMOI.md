@@ -76,4 +76,4 @@ Les téléphones parlent directement à l'écran (WebRTC). Pour se trouver au d�
 
 three.js 0.188, PeerJS 1.5.5 et qrcode-generator 2.0.4 (licence MIT). Polices Lilita One, Big Shoulders Stencil, Barlow et Barlow Condensed (SIL Open Font License) ; textes complets dans `LICENCES-TIERS.md`. Musiques et bruitages synthétisés par le jeu.
 
-L’illustration `images/arcade-chantier.webp` (fond du logo sur les téléphones) a été créée pour le jeu avec OpenAI ImageGen et encodée en WebP (960 × 640). Le logo `images/ballast-hero.webp` est une version détourée sur fond transparent de l’illustration fournie par le créateur du jeu.
+L’illustration `images/arcade-chantier.webp` (fond de l’écran de connexion des téléphones) a été créée pour le jeu avec OpenAI ImageGen et encodée en WebP (960 × 640). Le logo `images/ballast-hero.webp` est une version détourée sur fond transparent de l’illustration fournie par le créateur du jeu.

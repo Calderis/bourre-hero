@@ -366,7 +366,7 @@ function actualiser() {
   $("#niveaux-ecran").querySelectorAll("button").forEach((b) => (b.disabled = charge));
   $("#equipe-resume").disabled = charge;
   $("#equipe-resume strong").textContent = E.entreprise + (n > 4 ? ` · ${n} joueurs` : "");
-  $("#equipe-resume .trombines").innerHTML = equipage.slice(0, 4).map((j) => portrait(j.id).replace("<svg", `<svg class="${j.file}"`)).join("");
+  $("#equipe-resume .trombines").innerHTML = equipage.slice(0, 4).map((j) => portrait(j.id, j.file)).join("");
   $("#aide-lancement").textContent = E.erreur || (E.muet ? "Cliquez sur le grand écran pour activer le son." : !n ? "Plus personne à bord. Revenez à l’entreprise pour reconnecter un téléphone." : n === 1 ? "Un intérimaire tiendra la file libre." : "");
   $("#rejouer-ecran").disabled = $("#suivant-ecran").disabled = $("#retour-ecran").disabled = charge;
   $("#b-attente").hidden = !charge && !E.erreur && !E.muet;
@@ -742,14 +742,16 @@ const MENTIONS = [
 ];
 
 function podium(liste, places) {
-  liste.replaceChildren(...places.map(({ nom, bilan }) => {
+  liste.replaceChildren(...places.map(({ j, nom, bilan }) => {
     const li = document.createElement("li");
+    li.innerHTML = portrait(j.id, j.file);
     li.classList.toggle("tete", bilan.rang === 1 && bilan.points > 0);
     for (const t of [bilan.rang, nom, nombre(bilan.points)]) {
       const span = document.createElement("span");
       span.textContent = t;
       li.append(span);
     }
+    li.prepend(li.children[1]); // le rang passe devant le portrait
     return li;
   }));
 }

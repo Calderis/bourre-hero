@@ -4,6 +4,7 @@ import { rejoindreSalle, Horloge, dansArtefact } from "./reseau.js";
 import { Juge, Interimaire, JugeVirage, pencheur, POINTS, SEUIL } from "./juge.js";
 import { Inclinometre } from "./inclinaison.js";
 import { Piste } from "./piste.js";
+import { portrait, affiche } from "./vignettes.js";
 import { distance, rangTexte, nettoyer, noter } from "./classement.js";
 
 const $ = (s) => document.querySelector("#manette " + s);
@@ -71,9 +72,9 @@ export function demarrer(codeUrl, mode) {
     ...NIVEAUX.map((n, i) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.innerHTML = "<b></b><span></span>";
-      b.children[0].textContent = n.nom;
-      b.children[1].textContent = n.tempo[0][1] + " BPM";
+      b.innerHTML = affiche(n.decor) + "<b></b><span></span>";
+      b.querySelector("b").textContent = n.nom;
+      b.querySelector("span").textContent = n.sous;
       b.onclick = () => {
         lien.envoyer({ t: "chef", a: "niveau", v: i });
         const choix = $("#choix-mobile");
@@ -172,6 +173,8 @@ function recevoir(m) {
     memo.poste(code);
     document.getElementById("manette").dataset.file = m.file;
     $("#poste-nom").textContent = m.nom;
+    // Le même visage que sur le grand écran : on se retrouve d'un coup d'œil.
+    $("#poste-portrait").innerHTML = $("#fin-portrait").innerHTML = portrait(identite, m.file);
     $("#poste-file").textContent = m.file === "G" ? "File gauche" : "File droite";
     $("#file-jeu").textContent = $("#poste-file").textContent;
     $("#poste-role").textContent = m.chef ? "Vous pilotez ce rail et lancez la partie." : "Suivez les notes de ce rail.";

@@ -7,26 +7,27 @@
 @font-face { font-family: "Lilita One"; font-weight: 400; src: url(../polices/lilita-one-latin-400-normal.woff2) format("woff2"); font-display: swap; }
 
 :root {
-  --fond: #181126;
-  --carte: #261b40;
-  --relief: #352453;
-  --bord: #614b87;
-  --encre: #22162e;
+  --fond: #2a1670;
+  --carte: #4a2a92;
+  --relief: #351c70;
+  --bord: #7d55d0;
+  --encre: #1c0f33;
   --papier: #fff3dc;
-  --attenue: #dbcde9;
+  --attenue: #dccffa;
   --orange: #ff8a56;
   --jaune: #ffe35c;
   --rouge: #ffa0a6;
   --vert: #a1f2c3;
-  --danger: #693446;
+  --danger: #b3264a;
   --gauche: var(--jaune);
   --droite: #9cdeff;
   --illustration: url(../images/arcade-chantier.webp);
+  --gribouillis: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='260' fill='none' stroke='%23fff' stroke-opacity='.13' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24 62q0-32 30-32t30 32M14 62q40-10 80 0v7q-40-9-80 0zM47 31h14v20H47z'/%3E%3Cpath d='M150 24l44 44M170 12l44 44M152 48l28-28M166 62l28-28M180 76l28-28'/%3E%3Cpath d='M252 30l16 9v18l-16 9-16-9V39z'/%3E%3Ccircle cx='252' cy='48' r='7'/%3E%3Cpath d='M40 128l22 60H18zM12 192h56M31 152h18M26 168h28'/%3E%3Cpath d='M112 122v52a9 9 0 1 1-6-9v-34l30-8v44a9 9 0 1 1-6-9v-42'/%3E%3Cpath d='M190 116l-20 34h16l-8 30 34-42h-18l12-22z'/%3E%3Cpath d='M244 128h28l5 24-8 40h-22l-8-40zM239 152h38M258 192v26'/%3E%3Cpath d='M92 218h84M100 206v24M124 206v24M148 206v24M168 206v24M92 230h84'/%3E%3C/svg%3E");
   --marque: "Big Shoulders Stencil", "Arial Narrow", Impact, sans-serif;
   --titre: "Lilita One", "Arial Rounded MT Bold", "Arial Black", sans-serif;
   --contour: #1c0f33;
   --etroit: "Barlow Condensed", "Arial Narrow", sans-serif;
-  --rayon: 14px;
+  --rayon: 20px;
   color-scheme: dark;
 }
 * { box-sizing: border-box; min-width: 0; }
@@ -35,12 +36,6 @@ html, body { margin: 0; height: 100%; background: var(--fond); }
 body { color: var(--papier); font: 16px/1.35 Barlow, "Helvetica Neue", Arial, sans-serif; -webkit-text-size-adjust: 100%; }
 h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
-.cartouche-marque {
-  border: 1px solid #9777b5;
-  border-radius: var(--rayon);
-  background: linear-gradient(145deg, #281939e3, #181024f2), var(--illustration) center / cover, var(--fond);
-  box-shadow: 0 3px #100a1b;
-}
 .logo-marque {
   display: block;
   margin-inline: auto;
@@ -55,13 +50,14 @@ button, summary { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--jaune); outline-offset: 3px; }
 button:disabled { opacity: 0.62; cursor: default; }
 summary { cursor: pointer; }
-.principal, .secondaire, .discret { border-radius: 7px; font-family: var(--etroit); font-weight: 700; }
-.principal { min-height: 48px; padding: 8px 18px; border: 1px solid #fff3a1; background: linear-gradient(172deg, #fff079, var(--jaune) 72%); color: var(--encre); box-shadow: inset 0 -4px #d4942b, 0 3px #160c27; font-size: 23px; line-height: 1.05; }
-.principal:hover:not(:disabled) { background: #fff398; }
-.secondaire, .discret { min-height: 44px; padding: 7px 13px; border: 1px solid var(--bord); background: var(--relief); font-size: 19px; line-height: 1.08; }
-.secondaire:hover:not(:disabled), .discret:hover:not(:disabled) { border-color: var(--attenue); background: #4a3471; }
-button:active:not(:disabled) { filter: brightness(0.9); }
-.libelle { color: var(--attenue); font: 700 14px/1.2 var(--etroit); letter-spacing: 0.105em; text-transform: uppercase; }
-.carte { background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); box-shadow: 0 3px #100a1b; }
-.embleme { display: inline-block; flex: none; width: 32px; height: 30px; border-radius: 5px; background: linear-gradient(90deg, transparent 7px, var(--encre) 7px 10px, transparent 10px 22px, var(--encre) 22px 25px, transparent 25px) center / 100% 20px no-repeat, repeating-linear-gradient(0deg, var(--jaune) 0 4px, #906628 4px 6px) center / 18px 18px no-repeat, var(--jaune); }
-kbd { border: 1px solid #536067; border-radius: 4px; background: var(--fond); padding: 0.05em 0.33em 0.12em; color: var(--papier); font: 700 0.9em/1.1 var(--etroit); white-space: nowrap; }
+.principal, .secondaire, .discret { border: 3px solid var(--contour); border-radius: 16px; font-family: var(--titre); font-weight: 400; line-height: 1.05; transition: transform 0.09s; }
+.principal { min-height: 54px; padding: 9px 18px 12px; background: linear-gradient(#fff08a 0 4px, var(--jaune) 4px 62%, #ffc53a 62%); color: var(--contour); box-shadow: 0 5px 0 #c9671b, 0 5px 0 3px var(--contour); font-size: 23px; text-transform: uppercase; }
+.secondaire, .discret { min-height: 44px; padding: 7px 14px 9px; background: #fff; color: #41228a; box-shadow: 0 4px 0 #b9a4ea, 0 4px 0 3px var(--contour); font-size: 17px; }
+:is(.principal, .secondaire, .discret):hover:not(:disabled) { transform: translateY(-1px); }
+:is(.principal, .secondaire, .discret):active:not(:disabled) { transform: translateY(3px); }
+.principal:disabled { opacity: 1; background: #8d78bd; color: #3a2470; box-shadow: 0 5px 0 #63508f, 0 5px 0 3px var(--contour); }
+.libelle { color: var(--attenue); font: 400 14px/1.2 var(--titre); letter-spacing: 0.03em; }
+.carte { border: 4px solid var(--contour); border-radius: var(--rayon); background: var(--carte); box-shadow: inset 0 0 0 3px var(--bord), 0 6px 0 #1c0f3399; }
+/* Lettrage de jeu : blanc ou jaune, cerné d'encre. */
+.lettrage { font-family: var(--titre); font-weight: 400; text-transform: uppercase; -webkit-text-stroke: 0.17em var(--contour); paint-order: stroke fill; text-shadow: 0 0.1em 0 var(--contour); }
+kbd { padding: 0.1em 0.45em 0.2em; border-radius: 0.35em; background: #fff; color: #41228a; box-shadow: 0 0.14em 0 #b9a4ea; font: 400 0.9em/1.1 var(--titre); white-space: nowrap; }

@@ -16,7 +16,7 @@ const CASQUES = ["#ffd93b", "#ffffff", "#ff7a3d", "#4bb8ff", "#5fe0a0", "#ff7fb6
   ];
 
 /** Toujours le même visage pour la même identité. L'identité vient du réseau : elle ne sert que de tirage. */
-export function portrait(id) {
+export function portrait(id, file = "G") {
   let n = 7;
   for (const c of String(id)) n = (n * 31 + c.charCodeAt(0)) >>> 0;
   const tirer = (l) => {
@@ -25,7 +25,7 @@ export function portrait(id) {
     return v;
   };
   const casque = tirer(CASQUES), peau = tirer(PEAUX), yeux = tirer(YEUX), bouche = tirer(BOUCHES);
-  return `<svg viewBox="0 0 100 100" aria-hidden="true"><g fill="${TRAIT}" stroke="${TRAIT}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+  return `<svg class="${file === "D" ? "D" : "G"}" viewBox="0 0 100 100" aria-hidden="true"><g fill="${TRAIT}" stroke="${TRAIT}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
     <path d="M12 104q2-24 38-24t38 24z" fill="#ff7a3d"/><path d="M29 84l5 18M71 84l-5 18" stroke="#fff3a1" stroke-width="7"/>
     <circle cx="50" cy="56" r="26" fill="${peau}"/>${yeux}${bouche}
     <path d="M23 41q0-29 27-29t27 29z" fill="${casque}"/><path d="M43 13h14v20h-14z" fill="${casque}"/><path d="M15 41q35-9 70 0v6q-35-8-70 0z" fill="${casque}"/>

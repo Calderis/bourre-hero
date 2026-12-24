@@ -19,7 +19,7 @@
 #ecran[data-vue="chantiers"] #scene-jeu::after { background: linear-gradient(180deg, #2b1258b0, #2b125800 26%, #2b125800 44%, #2b1258e6 78%); }
 #ecran[data-vue="creation"] #scene-jeu::after {
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='260' fill='none' stroke='%23fff' stroke-opacity='.13' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24 62q0-32 30-32t30 32M14 62q40-10 80 0v7q-40-9-80 0zM47 31h14v20H47z'/%3E%3Cpath d='M150 24l44 44M170 12l44 44M152 48l28-28M166 62l28-28M180 76l28-28'/%3E%3Cpath d='M252 30l16 9v18l-16 9-16-9V39z'/%3E%3Ccircle cx='252' cy='48' r='7'/%3E%3Cpath d='M40 128l22 60H18zM12 192h56M31 152h18M26 168h28'/%3E%3Cpath d='M112 122v52a9 9 0 1 1-6-9v-34l30-8v44a9 9 0 1 1-6-9v-42'/%3E%3Cpath d='M190 116l-20 34h16l-8 30 34-42h-18l12-22z'/%3E%3Cpath d='M244 128h28l5 24-8 40h-22l-8-40zM239 152h38M258 192v26'/%3E%3Cpath d='M92 218h84M100 206v24M124 206v24M148 206v24M168 206v24M92 230h84'/%3E%3C/svg%3E") 0 0 / 300px 260px,
+    var(--gribouillis) 0 0 / 300px 260px,
     linear-gradient(160deg, #6a35c9e8, #3c1f8fe8 58%, #2a1670f2);
 }
 
@@ -180,13 +180,6 @@
 #adresse { max-width: 19em; }
 #adresse label { display: block; margin-block: 0.4em; }
 #adresse input { width: 100%; height: 2.6em; padding-inline: 0.6em; border: 0.18em solid var(--trait); border-radius: 0.6em; background: #fff; color: #2c1660; text-align: center; }
-
-#invitation { border: 5px solid var(--contour); border-radius: 26px; background: #4a2a92; box-shadow: inset 0 0 0 3px #7d55d0, 0 8px 0 #1c0f3399; }
-#invitation::backdrop { background: #2a1670e6; }
-#titre-invitation, #grand-code { font-family: var(--titre); font-weight: 400; }
-#fermer-qr { margin-bottom: 6px; border: 3px solid var(--contour); border-radius: 16px; background: #fff; color: #41228a; box-shadow: 0 4px 0 #b9a4ea, 0 4px 0 3px var(--contour); font: 400 20px/1 var(--titre); }
-#grand-qr { width: min(100%, 54dvh); padding: 8px; border: 4px solid var(--contour); border-radius: 18px; }
-#ecran #invitation { width: min(91vw, 72dvh, 640px); }
 
 /* ----------------------------------------------------- choix du chantier */
 
