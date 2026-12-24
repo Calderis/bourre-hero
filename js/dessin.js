@@ -1,10 +1,10 @@
 // Couleurs et pictogrammes des gestes, communs au téléphone et au grand écran.
 export const COULEURS = {
-  t: "#f0561c", // orange machine
-  d: "#f2b90f", // jaune hachures
-  h: "#2b86d9", // bleu obligation
-  g: "#1fa35a", // vert voie libre
-  s: "#9a5be0", // violet manœuvre
+  t: "#ff9069", // orange machine
+  d: "#ffcf59", // jaune hachures
+  h: "#83cfff", // bleu obligation
+  g: "#72e0a4", // vert voie libre
+  s: "#c5a4f6", // violet manœuvre
 };
 export const ENCRE = { t: "#1b0d06", d: "#231a02", h: "#04172a", g: "#04200f", s: "#170630" };
 

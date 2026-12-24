@@ -4,9 +4,9 @@ import { Bati, MAT_PEINT, geoCompagnon } from "./equipage.js";
 
 /* Ambiances des cinq chantiers. `soleil` = direction vers la lumière. */
 export const AMBIANCES = {
-  aube: { zenith: "#5f83b8", horizon: "#ffc79a", sol: "#8b8a62", soleil: [0.75, 0.3, 0.6], lumiere: "#ffc08a", force: 2.9, ciel: "#c9d6ee", terre: "#8a6d55", amb: 0.95, env: 0.35, brume: [45, 210], halo: 0.25, seuil: 0.95, lampes: "#ffd9a0", etoiles: 0.15, nuages: 0.5, expo: 1 },
+  aube: { zenith: "#6357b8", horizon: "#f7a887", sol: "#688675", soleil: [0.58, 0.36, 0.65], lumiere: "#ffd6ad", force: 2.55, ciel: "#b3c4ff", terre: "#6c536a", amb: 0.83, env: 0.38, brume: [40, 190], halo: 0.24, seuil: 1.03, lampes: "#ffd9a0", etoiles: 0.08, nuages: 0.65, expo: 1.04 },
   jour: { zenith: "#2f7fd0", horizon: "#d3e8f2", sol: "#7f9a55", soleil: [0.45, 0.8, 0.55], lumiere: "#fff1d6", force: 3.2, ciel: "#d8e8f8", terre: "#8a8a6a", amb: 0.9, env: 0.42, brume: [80, 280], halo: 0.18, seuil: 1, lampes: "#e8e8e0", etoiles: 0, nuages: 0.75, expo: 0.98 },
-  nuit: { zenith: "#050817", horizon: "#1d2c4e", sol: "#2c3a35", soleil: [-0.4, 0.75, 0.55], lumiere: "#9db8ff", force: 1.5, ciel: "#6f8bc8", terre: "#22242b", amb: 1.15, env: 0.26, brume: [35, 190], halo: 0.42, seuil: 0.92, lampes: "#fff0c0", etoiles: 1, nuages: 0.2, expo: 1.12, projecteurs: 1 },
+  nuit: { zenith: "#070d22", horizon: "#294366", sol: "#2c3a40", soleil: [-0.4, 0.75, 0.55], lumiere: "#a9c5ff", force: 1.55, ciel: "#8aace7", terre: "#272838", amb: 1.12, env: 0.28, brume: [27, 170], halo: 0.34, seuil: 0.98, lampes: "#fff0c0", etoiles: 1, nuages: 0.27, expo: 1.12, projecteurs: 1 },
   orage: { zenith: "#262c33", horizon: "#8b9399", sol: "#5f6a4e", soleil: [0.3, 0.8, 0.5], lumiere: "#d5e0ea", force: 1.7, ciel: "#a9b6c2", terre: "#4b4b45", amb: 0.95, env: 0.3, brume: [28, 160], halo: 0.35, seuil: 0.9, lampes: "#fff0c0", etoiles: 0, nuages: 1, expo: 1, pluie: 1, projecteurs: 0.45 },
   directeur: { zenith: "#2a0a18", horizon: "#ff6d2a", sol: "#5b3a2c", soleil: [0.85, 0.24, 0.45], lumiere: "#ff9a5a", force: 3, ciel: "#b06a7a", terre: "#4a2420", amb: 0.85, env: 0.28, brume: [40, 220], halo: 0.5, seuil: 0.85, lampes: "#ffd0a0", etoiles: 0.35, nuages: 0.8, expo: 1.05, projecteurs: 0.3 },
 };
@@ -130,12 +130,14 @@ export class Decor {
           c+=astre*(pow(s,6.)*.28+pow(s,60.)*.45);
           c=mix(c,astre*1.8+.25,smoothstep(.9988,.9993,s));
           if(y>.01){ vec2 q=d.xz/(y+.12)*1.5+vec2(temps*.012,0.);
+            q*=vec2(1.8,.65);
             float n=nn(q)*.55+nn(q*2.3)*.28+nn(q*5.1)*.17;
-            float k=smoothstep(.62-.32*nuages,.86,n)*smoothstep(.01,.2,y)*nuages;
-            c=mix(c,mix(horizon,vec3(1.),.35)*(.8+.35*pow(s,3.)),k*.62);
+            float k=smoothstep(.59-.34*nuages,.81,n)*smoothstep(.012,.13,y)*nuages;
+            vec3 peau=mix(zenith,horizon,.62)+astre*(.1+.26*pow(s,3.));
+            c=mix(c,peau,k*.72);
             vec2 g=floor(d.xz/(abs(y)+.25)*130.); float e=hh(g); c+=etoiles*step(.9965,e)*(.5+.5*sin(temps*2.+e*600.))*smoothstep(.03,.3,y); }
           c+=eclair*vec3(.75,.82,1.);
-          c=mix(c,sol,smoothstep(.0,-.03,y));
+          c=mix(c,sol,1.-smoothstep(-.03,0.,y));
           gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
         }`,
@@ -173,6 +175,10 @@ export class Decor {
     Object.assign(s.shadow.camera, { left: -26, right: 26, top: 17, bottom: -13, near: 1, far: 110 });
     s.target.position.set(18, 0, 0);
     this.scene.add(this.hemi, s, s.target);
+    this.contrejour = new THREE.DirectionalLight();
+    this.contrejour.position.set(4, 8, -20);
+    this.contrejour.target = s.target;
+    this.scene.add(this.contrejour);
     // Projecteurs de chantier, sur la zone de bourrage
     this.projos = [1, -1].map((c) => {
       const l = new THREE.SpotLight("#fff0c8", 0, 45, 0.62, 0.7, 1.4);
@@ -304,13 +310,13 @@ export class Decor {
         b.boite("#2b2f31", x, 6.8, z, 0.3, 0.5, 1.9);
         for (const d of [-0.62, 0, 0.62]) l.boite("#ffffff", x - 0.05, 6.75, z - Math.sign(z) * 0.18 + d, 0.42, 0.34, 0.44);
       };
-      mat(34, i % 2 ? 11.4 : 11.6);
-      if (i % 2) mat(12, -6.6);
+      mat(34, -9.6);
+      if (i % 2) mat(12, -14);
       if (i === 0 || i === 3) fourgon(20, -15.5, i ? "#f4f4ef" : "#e2571c");
       if (i === 1) for (let k = 0; k < 4; k++) for (let j = 0; j < 6 - k; j++) b.boite(j % 2 ? "#a59d92" : "#b4aca0", 40, -0.45 + k * 0.24, 11.2 + (j + k / 2) * 0.32, 2.5, 0.21, 0.27);
       if (i === 2) {
         // Mini-pelle
-        const x = 22, z = 9.4;
+        const x = 22, z = -9.4;
         b.boite("#22262a", x, -0.35, z - 0.7, 2.4, 0.5, 0.42).boite("#22262a", x, -0.35, z + 0.7, 2.4, 0.5, 0.42).boite("#f2b90f", x - 0.2, 0.35, z, 1.9, 0.8, 1.6).boite("#22313c", x + 0.1, 1.25, z - 0.3, 1, 1.1, 0.9).boite("#f2b90f", x + 0.1, 1.86, z - 0.3, 1.1, 0.1, 1);
         b.cyl("#f2b90f", [x + 0.7, 0.6, z + 0.35], [x + 2.1, 2.3, z + 0.35], 0.16, 0.13, 6).cyl("#f2b90f", [x + 2.1, 2.3, z + 0.35], [x + 3.1, 0.6, z + 0.35], 0.13, 0.1, 6).boite("#3a3f42", x + 3, 0.3, z + 0.35, 0.6, 0.5, 0.7, 0.5);
       }
@@ -409,6 +415,8 @@ export class Decor {
     this.soleil.color.set(a.lumiere);
     this.soleil.intensity = a.force;
     this.soleil.position.set(...a.soleil).normalize().multiplyScalar(46).add(this.soleil.target.position);
+    this.contrejour.color.set(a.ciel);
+    this.contrejour.intensity = a.projecteurs ? 0.65 : 0.82;
     this.scene.environmentIntensity = a.env;
     this.matSol.color.set(a.sol);
     this.matLampe.color.set(a.lampes).multiplyScalar(a.projecteurs ? 1.9 : 0.55);

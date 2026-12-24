@@ -8,10 +8,11 @@ import { Sono, rendreMorceau } from "./musique.js";
 import { Scene3D } from "./scene.js";
 import { Plan } from "./plan.js";
 import { inscrire } from "./machine.js";
-import { classement, crediter, place, distance, relance, rangTexte, nettoyer } from "./classement.js";
+import { classement, crediter, place, distance, relance, rangTexte, nettoyer, classer, contribuer, noter } from "./classement.js";
 
 const $ = (s) => document.querySelector("#ecran " + s);
 const nombre = (n) => Math.round(n).toLocaleString("fr-FR");
+const mouvement = matchMedia("(prefers-reduced-motion: reduce)");
 const E = {
   phase: "salon", // salon | chargement | jeu | fin
   niveau: 0,
@@ -27,10 +28,8 @@ export async function demarrer() {
   try {
     scene = new Scene3D($("#scene"));
   } catch (e) {
-    console.error(e);
+    console.warn(e);
     $("#aide-lancement").textContent = "L’affichage 3D (WebGL) est indisponible dans ce navigateur. Activez l’accélération matérielle puis rechargez la page.";
-    $("#demarrer").disabled = true;
-    return;
   }
   plan = new Plan($("#plan"));
   $("#niveaux-ecran").replaceChildren(
@@ -39,23 +38,28 @@ export async function demarrer() {
       b.innerHTML = "<b></b><span></span><i aria-hidden='true'></i>";
       b.children[0].textContent = n.nom;
       b.children[1].textContent = n.sous;
-      b.children[2].innerHTML = [1, 2, 3, 4, 5].map((k) => `<u class="${k <= n.niveau ? "oui" : ""}"></u>`).join("");
+      b.children[2].innerHTML = [1, 2, 3, 4, 5].map((k) => `<u style="--barre:${k}" class="${k <= n.niveau ? "oui" : ""}"></u>`).join("");
       b.setAttribute("aria-label", `${n.nom}, ${n.sous}, difficulté ${n.niveau} sur 5`);
       b.onclick = () => choisir(i);
       return b;
     }),
   );
-  $("#demarrer").onclick = $("#rejouer-ecran").onclick = lancer;
+  $("#demarrer").onclick = () => {
+    if (!presents().some((j) => !j.bot)) basculerClavier();
+    lancer();
+  };
+  $("#rejouer-ecran").onclick = lancer;
   $("#suivant-ecran").onclick = () => (choisir(E.niveau + 1), lancer());
   $("#retour-ecran").onclick = $("#quitter").onclick = auSalon;
   $("#clavier").onclick = basculerClavier;
-  $("#plein-ecran").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()?.catch(() => {}));
-  let repos;
-  addEventListener("pointermove", () => {
-    $("#quitter").classList.add("vu");
-    clearTimeout(repos);
-    repos = setTimeout(() => $("#quitter").classList.remove("vu"), 1800);
+  $("#ouvrir-qr").onclick = () => $("#invitation").showModal();
+  $("#fermer-qr").onclick = () => $("#invitation").close();
+  $("#plein-ecran").hidden = !document.fullscreenEnabled;
+  $("#plein-ecran").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+  document.addEventListener("fullscreenchange", () => {
+    $("#plein-ecran").textContent = document.fullscreenElement ? "Quitter le plein écran" : "Plein écran";
   });
+  afficherTouches();
   ecouterClavier();
   const champ = $("#entreprise");
   champ.oninput = () => nommer(champ.value);
@@ -70,15 +74,25 @@ export async function demarrer() {
   choisir(0);
   afficherClassement();
   vue("accueil");
-  requestAnimationFrame(boucle);
+  if (scene) requestAnimationFrame(boucle);
   salle = await ouvrirSalle({ arrivee: () => {}, depart: partir, message: recevoir, etat: etatSalle, code: afficherCode });
   afficherCode();
 }
 
 function vue(v) {
-  document.getElementById("ecran").dataset.vue = v;
+  const ecran = document.getElementById("ecran");
+  if (ecran.dataset.vue !== v) {
+    if ($("#invitation").open) $("#invitation").close();
+    ecran.dataset.vue = v;
+    if (v === "jeu") ecran.querySelector("#quitter").focus({ preventScroll: true });
+    if (v === "bilan") $("#b-mention").focus({ preventScroll: true });
+    if (v === "accueil") $("#demarrer").focus({ preventScroll: true });
+  }
+  if (!scene) return;
+  const cadre = v === "accueil" ? $("#vitrine") : $("#scene-jeu");
+  if (scene.canvas.parentElement !== cadre) cadre.prepend(scene.canvas);
   scene.vue = v;
-  scene.cadrer(...(v === "accueil" ? [innerWidth > 1050 ? 0.05 : 0.14, 0.05] : v === "jeu" ? [0, 0.07] : [0.18, 0]));
+  scene.cadrer(...(v === "accueil" ? [0, -0.035] : v === "jeu" ? [0, 0.04] : [innerWidth > 860 ? 0.25 : 0.12, 0]));
 }
 addEventListener("resize", () => scene && vue(document.getElementById("ecran").dataset.vue));
 
@@ -132,7 +146,7 @@ function compter(p) {
 
 let adresseLocale = "";
 async function afficherCode() {
-  $("#code-salle strong").textContent = salle?.code ?? "····";
+  $("#code-salle strong").textContent = $("#grand-code").textContent = salle?.code ?? "····";
   if (!salle) return;
   let base = CONFIG.adressePublique || location.href.split("#")[0];
   const local = !CONFIG.adressePublique && /^(localhost|127\.|\[::1\])/.test(location.hostname);
@@ -157,8 +171,8 @@ async function afficherCode() {
     const n = q.getModuleCount();
     let d = "";
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
-    $("#qr").innerHTML = `<svg viewBox="0 0 ${n} ${n}" role="img" aria-label="QR code pour rejoindre la partie" shape-rendering="crispEdges"><path d="${d}" fill="#1f2427"/></svg>`;
-    $("#qr").title = lien;
+    $("#qr").innerHTML = $("#grand-qr").innerHTML = `<svg viewBox="-4 -4 ${n + 8} ${n + 8}" shape-rendering="crispEdges"><path d="${d}" fill="#101619"/></svg>`;
+    $("#ouvrir-qr").disabled = false;
   }
   dessinerQR();
 }
@@ -225,7 +239,10 @@ function arriver(lien, id, nom) {
   j.stats ||= vierge();
   presenter(j);
   actualiser();
-  if (partie) envoyer(j, messagePartie()), relayer(j.file);
+  if (partie) {
+    envoyer(j, { ...messagePartie(), brut: j.stats.brut, serie: j.stats.serie });
+    relayer(j.file);
+  }
 }
 function nommerChef(j) {
   E.joueurs.forEach((x) => (x.chef = false));
@@ -251,11 +268,11 @@ function actualiser() {
   for (const f of ["G", "D"]) {
     const ul = $(`#equipes [data-file="${f}"] ul`),
       l = [...E.joueurs.values()].filter((j) => j.file === f && !j.bot);
-    ul.previousElementSibling.textContent = (f === "G" ? "File gauche" : "File droite") + (l.length > 1 ? `, ${l.length} compagnons` : "");
+    ul.previousElementSibling.querySelector("small").textContent = l.filter((j) => !j.absent).length;
     ul.replaceChildren(
       ...(l.length ? l : [null]).map((j) => {
         const li = document.createElement("li");
-        li.textContent = j ? j.nom + (j.chef ? " (chef)" : "") : "Poste libre. À défaut, un intérimaire s’en charge.";
+        li.textContent = j ? j.nom + (j.chef ? " · Chef" : "") : "Intérimaire si la file reste libre";
         li.className = j ? (j.chef ? "chef " : "") + (j.absent ? "absent" : "") : "vide";
         if (j) li.dataset.id = j.id;
         return li;
@@ -263,26 +280,40 @@ function actualiser() {
     );
   }
   const n = presents().filter((j) => !j.bot).length;
-  $("#demarrer").disabled = E.phase === "chargement" || !n || !E.entreprise;
-  $("#demarrer").textContent = E.phase === "chargement" ? "Chauffe du moteur…" : "Lancer le chantier";
-  $("#aide-lancement").textContent = E.muet ? "Cliquez une fois sur cet écran : le navigateur attend un geste ici pour ouvrir le son." : !n ? "Il faut au moins un téléphone, ou le clavier, pour démarrer." : !E.entreprise ? "Nommez votre entreprise : sur le téléphone du chef de chantier, ou ci-dessus." : n === 1 ? "Seul ? Un intérimaire tiendra l’autre file." : "";
+  const charge = E.phase === "chargement";
+  $("#demarrer").disabled = charge || !scene || !E.entreprise;
+  $("#demarrer").textContent = charge ? "Préparation du chantier…" : n ? "Lancer le chantier" : "Jouer au clavier";
+  $("#clavier").hidden = !n;
+  $("#clavier").disabled = charge || !scene;
+  $("#niveaux-ecran").querySelectorAll("button").forEach((b) => (b.disabled = charge));
+  $("#entreprise").disabled = charge || !scene;
+  if (scene) {
+    $("#aide-lancement").textContent = E.erreur || (E.muet ? "Cliquez sur le grand écran pour activer le son." : !E.entreprise ? "Indiquez le nom de votre entreprise pour jouer." : !n ? "Jouez seul ou à deux sur le même clavier." : n === 1 ? "Un intérimaire tiendra la file libre." : "");
+  }
+  $("#rejouer-ecran").disabled = $("#suivant-ecran").disabled = $("#retour-ecran").disabled = charge;
+  $("#b-attente").hidden = !charge && !E.erreur && !E.muet;
+  $("#b-attente").textContent = charge ? "Préparation du chantier…" : E.erreur || "Cliquez sur le grand écran pour activer le son.";
   $("#suivant-ecran").hidden = E.niveau >= NIVEAUX.length - 1;
-  salle?.diffuser({ t: "salon", n, niveau: E.niveau, phase: E.phase, muet: !!E.muet, entreprise: E.entreprise });
+  salle?.diffuser({ t: "salon", n, niveau: E.niveau, phase: E.phase, muet: !!E.muet, erreur: E.erreur, entreprise: E.entreprise });
 }
 
 function choisir(i) {
   if (E.phase === "jeu" || E.phase === "chargement" || !NIVEAUX[i]) return;
   E.niveau = i;
+  E.erreur = "";
+  const n = NIVEAUX[i];
+  $("#vitrine-ambiance").textContent = `${n.nom} · ${n.tempo[0][1]} BPM`;
+  $("#vitrine").style.setProperty("--temps-battement", 60_000 / n.tempo[0][1] + "ms");
   [...$("#niveaux-ecran").children].forEach((b, k) => b.setAttribute("aria-pressed", k === i));
-  if (E.phase === "salon") scene.ambiance(NIVEAUX[i].decor);
+  if (E.phase === "salon") scene?.ambiance(n.decor);
   actualiser();
   // Le morceau se prépare pendant que l'équipe se compose.
   clearTimeout(choisir.m);
-  choisir.m = setTimeout(() => rendreMorceau(NIVEAUX[i]), 500);
+  if (scene) choisir.m = setTimeout(() => rendreMorceau(n).catch(() => {}), 500);
 }
 
 function essai(j, k, sens) {
-  if (!["tape", "double", "long", "glisse", "secoue", "penche"].includes(k)) return;
+  if (!scene || !["tape", "double", "long", "glisse", "secoue", "penche"].includes(k)) return;
   scene.geste(j.file, k, sens);
   const li = [...document.querySelectorAll("#equipes li")].find((l) => l.dataset.id === j.id);
   if (li) li.classList.remove("bouge"), void li.offsetWidth, li.classList.add("bouge");
@@ -291,7 +322,7 @@ function essai(j, k, sens) {
 
 /* ---------------------------------------------------------------- partie */
 
-const vierge = () => ({ points: 0, g: [0, 0, 0, 0], serie: 0 });
+const vierge = () => ({ brut: 0, points: 0, apport: 0, g: [0, 0, 0, 0], serie: 0, record: 0 });
 
 async function allumerSon() {
   sono ||= new Sono();
@@ -301,20 +332,27 @@ async function allumerSon() {
   if (ouvert && E.muet) (E.muet = false), actualiser();
   return ouvert;
 }
-addEventListener("pointerdown", () => scene && allumerSon());
-addEventListener("keydown", () => scene && allumerSon());
+addEventListener("pointerdown", () => scene && allumerSon().catch(() => {}));
+addEventListener("keydown", () => scene && allumerSon().catch(() => {}));
 
 async function lancer() {
-  if (E.phase === "chargement" || E.phase === "jeu" || !E.entreprise || !presents().some((j) => !j.bot)) return;
-  if (!(await allumerSon())) {
-    E.muet = true;
+  if (!scene || !salle || !E.entreprise || E.phase === "chargement" || E.phase === "jeu" || !presents().some((j) => !j.bot)) return;
+  const phase = E.phase;
+  const niv = NIVEAUX[E.niveau];
+  E.phase = "chargement";
+  E.erreur = "";
+  actualiser();
+  let tampon;
+  try {
+    E.muet = !(await allumerSon());
+    if (!E.muet) [tampon] = await Promise.all([rendreMorceau(niv), sono.pret]);
+  } catch {
+    E.erreur = "Le morceau n’a pas pu être préparé. Réessayez.";
+  }
+  if (!tampon || !presents().some((j) => !j.bot)) {
+    E.phase = phase;
     return actualiser();
   }
-  E.muet = false;
-  E.phase = "chargement";
-  actualiser();
-  const niv = NIVEAUX[E.niveau],
-    [tampon] = await Promise.all([rendreMorceau(niv), sono.pret]);
   for (const [id, j] of E.joueurs) if (j.absent || j.bot) E.joueurs.delete(id);
   E.phase = "jeu";
   scene.preparer(niv);
@@ -325,12 +363,13 @@ async function lancer() {
     niv,
     debut,
     score: 0,
+    nbNotes: { G: niv.tout.filter((n) => n.file === "G").length, D: niv.tout.filter((n) => n.file === "D").length },
     combo: 0,
     comboMax: 0,
     integrite: 1,
     synchro: 0.2,
     synchros: [],
-    notes: new Map(), // indice → { recus, somme, ecarts, clos }
+    notes: new Map(), // indice → réponses et état de clôture
     prochaine: 0,
     prochainDevers: 0,
     virage: -1,
@@ -347,6 +386,7 @@ async function lancer() {
   relayer("G");
   relayer("D");
   salle.diffuser(messagePartie());
+  publierClassement();
   // L'horloge audio met quelques images à se stabiliser : on recale une fois avant le premier temps.
   setTimeout(() => {
     if (!partie || partie.debut !== debut) return;
@@ -356,10 +396,12 @@ async function lancer() {
   $("#h-niveau").textContent = niv.nom;
   $("#pertes").replaceChildren();
   $("#virage").hidden = true;
+  $("#annonce").className = "";
+  $("#annonce").textContent = "";
+  afficherCombo(1, 0);
   vue("jeu");
   scene.synchro = 0;
   sono.bruit("klaxon", { v: 0.6 });
-  $("#ecran :focus")?.blur?.();
 }
 /** Clavier et intérimaire sont jugés sur place ; les téléphones se jugent eux-mêmes. */
 function jugerIci(j) {
@@ -397,7 +439,7 @@ const messagePartie = () => ({ t: "partie", id: partie.id, niveau: E.niveau, deb
 
 function dossier(i) {
   let d = partie.notes.get(i);
-  if (!d) partie.notes.set(i, (d = { recus: 0, somme: 0, ecarts: [], rates: 0, meilleur: 0 }));
+  if (!d) partie.notes.set(i, (d = { par: new Map(), ecarts: [], rates: 0, meilleur: 0 }));
   return d;
 }
 
@@ -417,39 +459,45 @@ function resultat(j, i, grade, ecart) {
   const n = partie.niv.tout[i];
   if (!n || n.file !== j.file) return;
   const d = dossier(i);
-  if (d.clos || (d.par ||= new Set()).has(j.id)) return;
-  d.par.add(j.id);
-  const multi = multiplicateur();
+  if (partie.finie || d.clos || d.par.has(j)) return;
+  d.par.set(j, POINTS[grade]);
   j.stats.g[grade]++;
   j.stats.serie = grade ? j.stats.serie + 1 : 0;
-  j.stats.points += POINTS[grade] * multi;
-  d.recus++;
+  j.stats.record = Math.max(j.stats.record, j.stats.serie);
+  noter(j.stats, POINTS[grade], partie.nbNotes[n.file]);
   if (!grade) d.rates++;
   else {
-    d.somme += POINTS[grade];
     d.ecarts.push(ecart);
     d.meilleur = Math.max(d.meilleur, grade);
   }
-  const taille = Math.max(d.recus, equipe(n.file).length),
-    part = (d.recus - d.rates) / taille,
+  const taille = Math.max(d.par.size, equipe(n.file).length),
+    reussis = d.par.size - d.rates,
+    part = reussis / taille,
     pan = n.file === "D" ? 1 : -1;
   if (grade) {
     // Le premier coup réussi déclenche la machine ; les suivants l'amplifient.
-    const premier = d.recus - d.rates === 1;
+    const premier = reussis === 1;
     if (premier) {
       scene.reussite(n, grade, Math.max(part, taille < 3 ? 1 : 0.3));
       if (n.k !== "v") plan.coup(n.file, n, grade);
-    } else if (d.recus % Math.ceil(taille / 8) === 0) scene.reussite(n, grade, part * 0.5);
-    if (d.recus - d.rates <= 4) {
+    } else if (d.par.size % Math.ceil(taille / 8) === 0) scene.reussite(n, grade, part * 0.5);
+    if (reussis <= 4) {
       const v = premier ? 0.95 : 0.35;
       const son = { t: grade === 3 ? "parfait" : "frappe", d: "double", h: "frappe", g: "glisse", s: "vapeur", v: "glisse" }[n.k];
       sono.bruit(son, { v, pan, vitesse: premier ? 1 : 0.94 + Math.random() * 0.12 });
     }
   }
-  if (d.recus >= taille) clore(i);
+  if (d.par.size >= taille) clore(i);
 }
 
 const multiplicateur = () => (partie.combo >= 40 ? 4 : partie.combo >= 20 ? 3 : partie.combo >= 8 ? 2 : 1);
+
+function afficherCombo(multi, serie) {
+  const compteur = $("#h-combo");
+  compteur.parentElement.dataset.x = multi;
+  compteur.textContent = "×" + multi;
+  $("#h-serie").textContent = `${serie} coup${serie > 1 ? "s" : ""} d’affilée`;
+}
 
 /** Bilan collectif d'une note, quand toute la file a répondu ou que le temps est écoulé. */
 function clore(i) {
@@ -457,16 +505,18 @@ function clore(i) {
     d = dossier(i),
     p = partie,
     // Des joueurs ont pu partir après avoir répondu : on ne divise jamais par moins que les réponses reçues.
-    taille = Math.max(1, d.recus, equipe(n.file).length);
+    taille = Math.max(1, d.par.size, equipe(n.file).length);
   if (d.clos) return;
   d.clos = true;
-  const reussis = d.recus - d.rates,
+  const reussis = d.par.size - d.rates,
     taux = reussis / taille;
   d.moyenne = d.ecarts.length ? d.ecarts.reduce((a, b) => a + b, 0) / d.ecarts.length : 0;
-  p.score += (d.somme / taille) * multiplicateur();
+  const multi = multiplicateur(),
+    gain = contribuer(d.par, taille, multi);
+  p.score += gain;
   // Synchro : précision du groupe, resserrée par la dispersion des frappes.
   const dispersion = d.ecarts.length > 1 ? Math.sqrt(d.ecarts.reduce((s, e) => s + (e - d.moyenne) ** 2, 0) / d.ecarts.length) : 0;
-  let q = (d.somme / taille / 100) * Math.max(0.35, 1 - dispersion / 170);
+  let q = (gain / multi / 100) * Math.max(0.35, 1 - dispersion / 170);
   if (n.duo != null) {
     const autre = p.notes.get(n.duo);
     if (autre?.clos) {
@@ -485,12 +535,23 @@ function clore(i) {
   if (taux >= 0.5) {
     p.combo++;
     p.comboMax = Math.max(p.comboMax, p.combo);
-    p.integrite = Math.min(1, p.integrite + (p.niv.soin / 100) * (0.6 + 0.4 * multiplicateur()));
-    if ([20, 40, 80, 120].includes(p.combo)) annoncer(p.combo + " d’affilée");
+    const nouveau = multiplicateur();
+    p.integrite = Math.min(1, p.integrite + (p.niv.soin / 100) * (0.6 + 0.4 * nouveau));
+    afficherCombo(nouveau, p.combo);
+    if (nouveau > multi) {
+      annoncer(p.combo + " d’affilée · ×" + nouveau, 1.15);
+      sono.bruit("sifflet", { v: 0.46, vitesse: 1 + (nouveau - 2) * 0.11 });
+      if (!mouvement.matches) {
+        $("#h-combo").parentElement.animate([{ transform: "scale(0.94)" }, { transform: "scale(1.11)", offset: 0.38 }, { transform: "scale(1)" }], { duration: 300, easing: "ease-out" });
+      }
+    } else if (p.combo === 80 || p.combo === 120) annoncer(p.combo + " d’affilée");
     if (!scene.statuts.has(i)) scene.reussite(n, 1, taux);
   } else {
     if (p.combo >= 20) scene.semer(10);
-    p.combo = 0;
+    if (p.combo) {
+      p.combo = 0;
+      afficherCombo(1, 0);
+    }
     // Un virage raté vaut une mesure entière : il coûte plus cher qu'une frappe.
     p.integrite -= (p.niv.casse / 100) * (0.6 + 0.8 * (1 - taux)) * (n.k === "v" ? 1.5 : 1);
     scene.echec(n, true);
@@ -535,7 +596,7 @@ function signaler(texte, bon) {
 function annoncer(texte, duree = 0.8) {
   const a = $("#annonce");
   a.textContent = texte;
-  a.className = texte.length > 14 ? "long" : "";
+  a.className = texte.length > 7 ? "long" : "";
   a.style.setProperty("--duree", duree + "s");
   void a.offsetWidth;
   a.classList.add("vu");
@@ -604,6 +665,30 @@ const MENTIONS = [
   [0.9, "Chef-d’œuvre", "Le train suivant s’est arrêté pour applaudir."],
 ];
 
+function podium(liste, places) {
+  liste.replaceChildren(...places.map(({ nom, bilan }) => {
+    const li = document.createElement("li");
+    li.classList.toggle("tete", bilan.rang === 1 && bilan.points > 0);
+    for (const t of [bilan.rang, nom, nombre(bilan.points)]) {
+      const span = document.createElement("span");
+      span.textContent = t;
+      li.append(span);
+    }
+    return li;
+  }));
+}
+
+function publierClassement() {
+  const rang = classer(E.joueurs.values());
+  const liste = $("#h-podium");
+  liste.hidden = rang.length < 2 || !rang[0].bilan.points;
+  if (!liste.hidden) podium(liste, rang.slice(0, 3));
+  // Chaque téléphone ne reçoit que sa position et son rival, même à 100 joueurs.
+  for (const { j, bilan } of rang) {
+    if (j.lien) envoyer(j, { t: "etat", id: partie.id, e: +partie.integrite.toFixed(2), ...bilan });
+  }
+}
+
 function bilan() {
   const p = partie,
     tous = [...E.joueurs.values()],
@@ -631,22 +716,20 @@ function bilan() {
     cellules(corps.insertRow(), [f === "G" ? "File gauche" : "File droite", Math.round(x * 100) + " %", g[3], g[0]]);
   }
   const syn = p.synchros.length ? p.synchros.reduce((a, b) => a + b, 0) / p.synchros.length : 0;
-  cellules(corps.insertRow(), ["Synchro moyenne", Math.round(syn * 100) + " %", "", ""]);
-  cellules(corps.insertRow(), ["Plus longue série", p.comboMax, "", ""]);
-  const rang = tous.filter((j) => !j.bot).sort((a, b) => b.stats.points - a.stats.points);
-  $("#b-podium").replaceChildren(
-    ...rang.slice(0, 5).map((j) => {
-      const li = document.createElement("li");
-      for (const t of [j.nom, nombre(j.stats.points)]) li.append(Object.assign(document.createElement("span"), { textContent: t }));
-      return li;
-    }),
-  );
+  $("#b-stats div:first-child dd").textContent = Math.round(syn * 100) + " %";
+  $("#b-stats div:last-child dd").textContent = p.comboMax;
+  const rang = classer(tous);
+  podium($("#b-podium"), rang.slice(0, 5));
   const compte = new Map();
   p.pertes.forEach((x) => compte.set(x, (compte.get(x) || 0) + 1));
   $("#b-pertes").replaceChildren(
     ...(compte.size ? [...compte].slice(0, 8).map(([x, n]) => x + (n > 1 ? " ×" + n : "")) : ["Rien. Pas même un boulon."]).map((t) => Object.assign(document.createElement("li"), { textContent: t })),
   );
-  rang.forEach((j, i) => envoyer(j, { t: "fin", mention: m[1], points: Math.round(j.stats.points), rang: i + 1, sur: rang.length, g: j.stats.g, suite: E.niveau < NIVEAUX.length - 1, societe: societe && { nom: p.entreprise, gain: p.metres, total: societe.metres, rang: societe.rang, sur: societe.sur, relance: relance(societe) } }));
+  const bilanEntreprise = societe && {
+    nom: p.entreprise, gain: p.metres, total: societe.metres, rang: societe.rang, sur: societe.sur, relance: relance(societe),
+  };
+  $("#b-societe").hidden = !societe;
+  rang.forEach(({ j, bilan }) => envoyer(j, { t: "fin", mention: m[1], ...bilan, g: j.stats.g, suite: E.niveau < NIVEAUX.length - 1, societe: bilanEntreprise }));
   partie = null;
   E.phase = "fin";
   sono.stop(0.6);
@@ -656,7 +739,7 @@ function bilan() {
 }
 
 function auSalon() {
-  if (E.phase === "chargement") return;
+  if (!scene || E.phase === "chargement") return;
   sono?.stop(0.3);
   // Chantier arrêté en route : les mètres déjà bourrés restent acquis.
   if (partie) compter(partie);
@@ -666,8 +749,8 @@ function auSalon() {
   scene.synchro = 0;
   scene.restaurer();
   scene.ambiance(NIVEAUX[E.niveau].decor);
-  vue("accueil");
   actualiser();
+  vue("accueil");
 }
 
 /* ---------------------------------------------------------------- clavier */
@@ -682,22 +765,27 @@ const TOUCHES = {
 function basculerClavier() {
   E.clavier = !E.clavier;
   $("#clavier").setAttribute("aria-pressed", E.clavier);
-  $("#clavier").textContent = E.clavier ? "Ranger le clavier" : "Jouer au clavier";
+  $("#clavier").textContent = E.clavier ? "Retirer le clavier" : "Ajouter le clavier";
   for (const f of ["G", "D"])
     if (E.clavier) E.joueurs.set("clavier" + f, { id: "clavier" + f, nom: f === "G" ? "Clavier, main gauche" : "Clavier, flèches", file: f, local: true, stats: vierge() });
     else E.joueurs.delete("clavier" + f);
-  const azerty = /^fr/i.test(navigator.language);
-  $("#touches").hidden = !E.clavier;
-  $("#touches").textContent = `File gauche : S taper, maintenir   ${azerty ? "Q" : "A"} / D glisser   ${azerty ? "Z" : "W"} secouer (marteler)\nFile droite : ↓ taper, maintenir   ← / → glisser   ↑ secouer (marteler)\nVirages, les deux files : ${azerty ? "A" : "Q"} / E pencher à gauche / à droite, sans lâcher`;
   actualiser();
+}
+function afficherTouches() {
+  const azerty = /^fr/i.test(navigator.language);
+  $("#touches").innerHTML = `
+    <p><strong>File gauche</strong><br><kbd>S</kbd> taper / maintenir · <kbd>${azerty ? "Q" : "A"}</kbd> <kbd>D</kbd> glisser · <kbd>${azerty ? "Z" : "W"}</kbd> secouer</p>
+    <p><strong>File droite</strong><br><kbd>↓</kbd> taper / maintenir · <kbd>←</kbd> <kbd>→</kbd> glisser · <kbd>↑</kbd> secouer</p>
+    <p><strong>Virages</strong><br><kbd>${azerty ? "A" : "Q"}</kbd> <kbd>E</kbd> pencher à gauche / à droite</p>`;
 }
 function ecouterClavier() {
   addEventListener("keydown", (e) => {
     if (e.code === "Escape" && partie) return auSalon();
-    if (VIRAGES[e.code] && E.clavier && !e.target.matches?.("input")) return e.preventDefault(), pencherClavier(VIRAGES[e.code]);
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target.matches?.("input, summary")) return;
+    if (VIRAGES[e.code] && E.clavier) return e.preventDefault(), pencherClavier(VIRAGES[e.code]);
     const [f, a, s] = TOUCHES[e.code] || [];
     const j = f && E.joueurs.get("clavier" + f);
-    if (!j || e.target.matches?.("input")) return;
+    if (!j) return;
     e.preventDefault();
     if (e.repeat) return;
     if (!partie) return E.phase === "salon" && essai(j, { appui: "tape", glisse: "glisse", secoue: "secoue" }[a], s);
@@ -735,7 +823,7 @@ function boucle(ms) {
       if (partie !== p || p.finie) break;
     }
     while (partie === p && !p.finie && p.niv.devers[p.prochainDevers]?.tf + 0.65 < t) clore(p.niv.devers[p.prochainDevers++].i);
-    suivreVirage(p, b, ms);
+    if (!p.finie) suivreVirage(p, b, ms);
     if (p.compte > 0 && -t < p.compte * 0.8) {
       annoncer(p.compte === 3 ? "3" : p.compte === 2 ? "2" : "1", 0.7);
       sono.bruit("top", { v: 0.7 });
@@ -761,19 +849,19 @@ function boucle(ms) {
   if (ms - hudAvant < 80) return;
   hudAvant = ms;
   $("#h-score").textContent = nombre(p.score);
-  const x = multiplicateur();
-  $("#h-combo").textContent = "×" + x;
-  $("#h-combo").dataset.x = x;
   const s = Math.round(p.synchro * 100),
     e = Math.round(Math.max(0, p.integrite) * 100);
-  $("#j-synchro b").style.width = s + "%";
-  $("#j-synchro em").textContent = s + " %";
-  $("#j-etat b").style.width = e + "%";
-  $("#j-etat em").textContent = e + " %";
+  const avancement = Math.max(0, Math.min(100, Math.floor(t / p.niv.duree * 100)));
+  for (const [jauge, valeur] of [["synchro", s], ["etat", e], ["progression", avancement]]) {
+    const barre = $(`#j-${jauge} b`), texte = $(`#j-${jauge} strong`), libelle = valeur + " %";
+    if (texte.textContent === libelle) continue;
+    barre.style.width = valeur + "%";
+    texte.textContent = libelle;
+  }
   $("#j-etat").dataset.n = e < 35 ? "bas" : e < 65 ? "moyen" : "haut";
   if (ms - (p.envoi || 0) > 400) {
     p.envoi = ms;
-    salle?.diffuser({ t: "etat", e: +p.integrite.toFixed(2), c: p.combo });
+    publierClassement();
   }
 }
 export { E, dansArtefact };

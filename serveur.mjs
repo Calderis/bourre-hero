@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const RACINE = dirname(fileURLToPath(import.meta.url)),
   PORT = +process.argv[2] || 8080;
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".webp": "image/webp" };
 const ip = () =>
   Object.values(networkInterfaces())
     .flat()
@@ -32,5 +32,5 @@ createServer(async (req, res) => {
     res.writeHead(404).end();
   }
 }).listen(PORT, () => {
-  console.log(`\n  Bourre Hero\n\n  Grand écran :  http://localhost:${PORT}\n  Téléphones  :  ${ip() ? `http://${ip()}:${PORT}  (même Wi-Fi, ou scannez le QR code)` : "aucun réseau Wi-Fi détecté"}\n`);
+  console.log(`\n  Ballast Hero\n\n  Grand écran :  http://localhost:${PORT}\n  Téléphones  :  ${ip() ? `http://${ip()}:${PORT}  (même Wi-Fi, ou scannez le QR code)` : "aucun réseau Wi-Fi détecté"}\n`);
 });

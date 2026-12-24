@@ -2,169 +2,269 @@
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <title>Bourre Hero</title>
-    <meta
-      name="claude:search"
-      content="Bourre Hero, jeu de rythme de chantier ferroviaire en 3D. Un grand écran affiche une bourreuse animée ; chaque joueur scanne un QR code et utilise son téléphone comme manette : taper, maintenir, glisser, secouer, doubler, et pencher dans les virages. De 2 à 100 joueurs, cinq niveaux musicaux, façon Guitar Hero sur une voie ferrée."
-    />
-    <meta name="theme-color" content="#1d2124" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23e2480f'/%3E%3Cpath d='M9 4h5v12l3 11H6l3-11zM18 4h5v12l3 11H15l3-11z' fill='%231f2427'/%3E%3C/svg%3E" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Ballast Hero</title>
+    <meta name="description" content="Ballast Hero, jeu de rythme de chantier ferroviaire en 3D. Jouez au clavier ou transformez votre téléphone en manette." />
+    <meta name="theme-color" content="#1b1330" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ffcb55'/%3E%3Cpath d='M9 4h5v12l3 11H6l3-11zM18 4h5v12l3 11H15l3-11z' fill='%23101619'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="css/commun.css" />
     <link rel="stylesheet" href="css/ecran.css" />
     <link rel="stylesheet" href="css/manette.css" />
   </head>
   <body>
-    <!-- ======================= GRAND ÉCRAN ======================= -->
     <main id="ecran" data-vue="accueil" hidden>
-      <canvas id="scene" aria-label="Bourreuse 108-32 U en 3D"></canvas>
-      <div id="flash" aria-hidden="true"></div>
-
-      <section id="accueil">
-        <header>
-          <h1>Bourre <br />Hero</h1>
-          <p id="slogan">Le premier jeu de rythme homologué chantier.</p>
-        </header>
-        <div id="niveaux-ecran" role="group" aria-label="Choix du niveau"></div>
-        <input id="entreprise" maxlength="24" autocomplete="off" spellcheck="false" aria-label="Nom de votre entreprise" placeholder="Nom de votre entreprise" />
-        <div id="actions">
-          <button id="demarrer" class="principal" disabled>Lancer le chantier</button>
-          <button id="clavier" class="secondaire" aria-pressed="false">Jouer au clavier</button>
+      <div id="scene-jeu" aria-hidden="true"></div>
+      <div id="accueil">
+        <div class="tableau">
+          <div class="barre-menu">
+            <p><span class="embleme" aria-hidden="true"></span> Jeu de rythme ferroviaire</p>
+            <button id="plein-ecran" class="discret" type="button">Plein écran</button>
+          </div>
+          <div class="grille-accueil">
+            <header class="titre-accueil cartouche-marque">
+              <h1><img class="logo-marque" src="images/ballast-hero.webp" alt="Ballast Hero" width="1200" height="806" /></h1>
+              <p id="slogan">Mettez le chantier en cadence.</p>
+            </header>
+            <section class="carte selection" aria-labelledby="titre-niveaux">
+              <h2 class="libelle" id="titre-niveaux">Choisir un chantier</h2>
+              <div id="niveaux-ecran" role="group" aria-labelledby="titre-niveaux"></div>
+              <input id="entreprise" maxlength="24" autocomplete="organization" spellcheck="false" aria-label="Nom de votre entreprise" placeholder="Nom de votre entreprise" />
+              <div id="actions">
+                <button id="demarrer" class="principal" disabled>Jouer au clavier</button>
+                <button id="clavier" class="secondaire" aria-pressed="false" hidden>Ajouter le clavier</button>
+              </div>
+              <p id="aide-lancement" role="status"></p>
+              <details id="aide-clavier">
+                <summary>Commandes clavier</summary>
+                <div id="touches"></div>
+              </details>
+            </section>
+            <figure id="vitrine" aria-label="Aperçu du chantier">
+              <canvas id="scene" aria-hidden="true"></canvas>
+              <figcaption class="vitrine-info">
+                <span class="tempo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                <div>
+                  <p id="vitrine-ambiance" class="libelle"></p>
+                  <p>Bourreuse <strong>108-32 U</strong></p>
+                </div>
+              </figcaption>
+            </figure>
+            <aside id="embauche" class="carte">
+              <button id="ouvrir-qr" type="button" aria-label="Agrandir le QR code" title="Agrandir le QR code" disabled><span id="qr" aria-hidden="true"></span></button>
+              <div class="embauche-info">
+                <h2>Votre téléphone devient manette</h2>
+                <p>Scannez ce code pour prendre votre poste.</p>
+                <p id="code-salle"><span class="libelle">Code de salle</span> <strong>····</strong></p>
+                <p id="etat-salle" role="status">Ouverture de la salle…</p>
+              </div>
+              <details id="adresse" hidden>
+                <summary>Adresse Wi-Fi</summary>
+                <label for="adresse-champ">Adresse de cet ordinateur sur le réseau local</label>
+                <input id="adresse-champ" inputmode="url" autocomplete="off" spellcheck="false" placeholder="192.168.1.20:8080" />
+              </details>
+            </aside>
+            <div id="equipes" class="carte">
+              <h2 class="libelle">Équipage</h2>
+              <section data-file="G" aria-label="File gauche">
+                <h3><span>File gauche</span><small></small></h3><ul></ul>
+              </section>
+              <section data-file="D" aria-label="File droite">
+                <h3><span>File droite</span><small></small></h3><ul></ul>
+              </section>
+            </div>
+            <aside id="classement" class="carte vide">
+              <h2 class="libelle">Classement des entreprises</h2>
+              <ol class="palmares"></ol>
+            </aside>
+          </div>
         </div>
-        <p id="aide-lancement"></p>
-      </section>
-
-      <aside id="classement" class="vide">
-        <h2>Les plus gros bourreurs</h2>
-        <ol class="palmares"></ol>
-        <p>Chaque chantier ajoute ses kilomètres.</p>
-      </aside>
-
-      <aside id="embauche">
-        <h2>Scannez, vous êtes embauché</h2>
-        <div id="qr"></div>
-        <p id="code-salle"><span>Code</span> <strong>····</strong></p>
-        <p id="etat-salle">Ouverture de la salle…</p>
-        <form id="adresse" hidden>
-          <label for="adresse-champ">Les téléphones ne peuvent pas ouvrir « localhost ». Adresse de cet ordinateur sur le Wi-Fi :</label>
-          <input id="adresse-champ" inputmode="url" autocomplete="off" spellcheck="false" placeholder="192.168.1.20:8080" />
-        </form>
-      </aside>
-
-      <div id="equipes">
-        <section data-file="G"><h3>File gauche</h3><ul></ul></section>
-        <section data-file="D"><h3>File droite</h3><ul></ul></section>
       </div>
-      <pre id="touches" hidden></pre>
+      <dialog id="invitation" class="carte" aria-labelledby="titre-invitation">
+        <h2 id="titre-invitation">Rejoindre le chantier</h2>
+        <div id="grand-qr" aria-hidden="true"></div>
+        <p><span class="libelle">Code de salle</span> <strong id="grand-code"></strong></p>
+        <button id="fermer-qr" class="secondaire" type="button" autofocus>Fermer</button>
+      </dialog>
 
       <div id="hud">
-        <div id="cartouche">
-          <p id="h-niveau"></p>
-          <p id="h-score">0</p>
-          <p id="h-combo"></p>
-        </div>
-        <div id="jauges">
-          <div id="j-synchro"><span>Synchro</span><i><b></b></i><em></em></div>
-          <div id="j-etat"><span>État machine</span><i><b></b></i><em></em></div>
+        <div class="hud-haut">
+          <div id="cartouche" class="carte">
+            <p id="h-niveau" class="libelle"></p>
+            <div class="hud-acquis">
+              <p><span class="libelle">Score équipe</span><strong id="h-score">0</strong><small id="h-serie">0 coup d’affilée</small></p>
+              <p class="combo" data-x="1"><span class="libelle">Combo</span><strong id="h-combo">×1</strong></p>
+            </div>
+            <ol id="h-podium" aria-label="Classement en direct" hidden></ol>
+          </div>
+          <button id="quitter" class="discret" type="button" aria-label="Arrêter le chantier">Arrêter <kbd>Échap</kbd></button>
+          <div id="jauges" class="carte">
+            <div id="j-synchro"><span>Synchro</span><i aria-hidden="true"><b></b></i><strong></strong></div>
+            <div id="j-etat"><span>État machine</span><i aria-hidden="true"><b></b></i><strong></strong></div>
+            <div id="j-progression"><span>Avancement</span><i aria-hidden="true"><b></b></i><strong></strong></div>
+          </div>
         </div>
         <div id="pertes" aria-live="polite"></div>
-        <p id="annonce"></p>
+        <p id="annonce" role="status"></p>
         <div id="virage" hidden>
           <svg viewBox="0 0 96 60" aria-hidden="true"><path d="M30 0h22L22 30l30 30H30L0 30z M74 0h22L66 30l30 30H74L44 30z" /></svg>
           <strong></strong>
           <span></span>
         </div>
-        <canvas id="plan"></canvas>
+        <canvas id="plan" aria-label="Notes des files gauche et droite"></canvas>
       </div>
 
-      <section id="bilan">
-        <p id="b-niveau"></p>
-        <h2 id="b-mention"></h2>
-        <p id="b-phrase"></p>
-        <p id="b-score"><strong></strong> points</p>
-        <div id="b-societe">
-          <p id="b-distance"></p>
-          <p id="b-relance"></p>
-          <ol class="palmares"></ol>
-        </div>
-        <table id="b-equipes"><thead><tr><th></th><th>Précision</th><th>Parfaits</th><th>Ratés</th></tr></thead><tbody></tbody></table>
-        <div id="b-colonnes">
-          <div><h3>Compagnons du mois</h3><ol id="b-podium"></ol></div>
-          <div><h3>Pièces à ramasser sur la voie</h3><ul id="b-pertes"></ul></div>
-        </div>
-        <div id="b-actions">
-          <button id="rejouer-ecran" class="principal">Recommencer</button>
-          <button id="suivant-ecran" class="secondaire">Chantier suivant</button>
-          <button id="retour-ecran" class="secondaire">Changer de chantier</button>
+      <section id="bilan" aria-labelledby="b-mention">
+        <div class="carte rapport">
+          <p class="libelle">Bilan de chantier</p>
+          <p id="b-niveau"></p>
+          <h2 id="b-mention" tabindex="-1"></h2>
+          <p id="b-phrase"></p>
+          <p id="b-score"><span class="libelle">Score équipe</span> <strong></strong> <span>pts</span></p>
+          <div id="b-actions">
+            <button id="rejouer-ecran" class="principal">Recommencer</button>
+            <button id="suivant-ecran" class="secondaire">Chantier suivant</button>
+            <button id="retour-ecran" class="secondaire">Retour au menu</button>
+            <p id="b-attente" role="status" hidden></p>
+          </div>
+          <div id="b-societe" hidden>
+            <p id="b-distance"></p>
+            <p id="b-relance"></p>
+            <ol class="palmares" aria-label="Classement des entreprises"></ol>
+          </div>
+          <table id="b-equipes">
+            <thead><tr><th scope="col">File</th><th scope="col">Précision</th><th scope="col">Parfaits</th><th scope="col">Ratés</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <dl id="b-stats">
+            <div><dt>Synchro moyenne</dt><dd></dd></div>
+            <div><dt>Meilleure série</dt><dd></dd></div>
+          </dl>
+          <div id="b-colonnes">
+            <div><h3 class="libelle">Classement sur 10 000</h3><ol id="b-podium"></ol></div>
+            <div><h3 class="libelle">Pièces perdues</h3><ul id="b-pertes"></ul></div>
+          </div>
         </div>
       </section>
-      <button id="plein-ecran" class="discret">Plein écran</button>
-      <button id="quitter" class="discret">Arrêter le chantier</button>
     </main>
 
-    <!-- ======================= TÉLÉPHONE ======================= -->
     <main id="manette" data-vue="entree" hidden>
-      <form id="entree">
-        <h1>Bourre <br />Hero</h1>
-        <label for="code">Code du chantier</label>
-        <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" />
-        <label for="prenom">Votre prénom</label>
-        <input id="prenom" maxlength="14" autocomplete="given-name" spellcheck="false" placeholder="Sur le casque" />
-        <button class="principal" disabled>Prendre son poste</button>
-        <p id="avis" role="status"></p>
+      <form id="entree" novalidate>
+        <div class="contenu entree-contenu">
+          <header class="entree-marque cartouche-marque">
+            <p class="libelle"><span class="embleme" aria-hidden="true"></span> Manette</p>
+            <h1><img class="logo-marque" src="images/ballast-hero.webp" alt="Ballast Hero" width="1200" height="806" /></h1>
+          </header>
+          <div class="carte connexion">
+            <h2>Prendre son poste</h2>
+            <p>Rejoignez le chantier affiché sur le grand écran.</p>
+            <label for="code">Code de salle</label>
+            <input id="code" maxlength="4" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" aria-describedby="avis" />
+            <label for="prenom">Prénom <small>(facultatif)</small></label>
+            <input id="prenom" maxlength="14" autocomplete="given-name" spellcheck="false" placeholder="Sur le casque" enterkeyhint="go" />
+            <button class="principal" disabled>Rejoindre</button>
+            <p id="avis" role="status"></p>
+          </div>
+        </div>
       </form>
 
       <section id="salon">
-        <header>
-          <p id="poste-nom"></p>
-          <h2 id="poste-file"></h2>
-          <p id="poste-role"></p>
-          <button id="changer" class="secondaire" type="button">Changer de côté</button>
+        <div class="contenu salon-contenu">
+          <header class="carte poste">
+            <p id="poste-nom" class="libelle"></p>
+            <h2 id="poste-file" tabindex="-1"></h2>
+            <p id="poste-role"></p>
+            <button id="changer" class="secondaire" type="button">Changer de côté</button>
+          </header>
+          <div id="chef" class="carte">
+            <label id="champ-societe">Nom de votre entreprise
+              <input id="societe" maxlength="24" autocomplete="organization" spellcheck="false" enterkeyhint="done" placeholder="Il ira sur le train" />
+            </label>
+            <details id="choix-mobile">
+              <summary><span class="libelle">Chantier choisi</span> <strong id="niveau-mobile"></strong></summary>
+              <div id="niveaux" role="group" aria-label="Choix du niveau"></div>
+            </details>
+            <button id="lancer" class="principal" type="button">Lancer le chantier</button>
+            <p id="avis-son" role="status" hidden>Cliquez sur le grand écran pour activer le son, puis relancez.</p>
+          </div>
+          <p id="attente" class="carte"></p>
+          <div class="carte entrainement">
+            <header><h3 class="libelle">Échauffement</h3><span id="gestes-compte" role="status">0 / 5 gestes</span></header>
+            <div id="geste">
+              <strong id="geste-nom">Essayez vos gestes</strong>
+              <span id="geste-action">Touchez ou faites glisser le doigt ici.</span>
+            </div>
+            <ul id="gestes-valides" aria-label="Gestes essayés">
+              <li data-geste="tape">Tape</li>
+              <li data-geste="double">×2</li>
+              <li data-geste="long">Tiens</li>
+              <li data-geste="glisse">Glisse</li>
+              <li data-geste="secoue">Secoue</li>
+            </ul>
+            <details class="gestes">
+              <summary>Voir les gestes</summary>
+              <dl>
+                <div><dt>Tape</dt><dd>Touchez une fois.</dd></div>
+                <div><dt>Tape ×2</dt><dd>Touchez deux fois rapidement.</dd></div>
+                <div><dt>Maintiens</dt><dd>Gardez le doigt appuyé.</dd></div>
+                <div><dt>Glisse</dt><dd>Suivez la flèche.</dd></div>
+                <div><dt>Secoue</dt><dd>Secouez le téléphone ou frottez de gauche à droite.</dd></div>
+                <div><dt>Penche</dt><dd>Dans un virage, inclinez votre téléphone ou tenez le levier du bon côté.</dd></div>
+              </dl>
+            </details>
+            <button id="secousse-active" class="secondaire" type="button" hidden>Activer les capteurs de mouvement</button>
+          </div>
+          <p id="equipage"></p>
+        </div>
+      </section>
+
+      <section id="jeu" aria-label="Manette en jeu">
+        <header id="course">
+          <div id="position">
+            <span id="file-jeu" class="libelle"></span>
+            <strong id="points"></strong>
+            <span id="rang"></span>
+            <span id="serie"></span>
+            <button id="arreter" class="discret" type="button" aria-label="Arrêter le chantier">Arrêter</button>
+          </div>
+          <div id="ecarts">
+            <span id="rival"></span>
+            <span id="apport"></span>
+          </div>
         </header>
-        <div id="chef">
-          <label id="champ-societe">Nom de votre entreprise
-            <input id="societe" maxlength="24" autocomplete="organization" spellcheck="false" enterkeyhint="done" placeholder="Il ira sur le train" />
-          </label>
-          <div id="niveaux" role="group" aria-label="Choix du niveau"></div>
-          <button id="lancer" class="principal" type="button">Lancer le chantier</button>
-          <p id="avis-son" role="status" hidden>Cliquez une fois sur le grand écran pour y ouvrir le son, puis relancez.</p>
+        <div id="zone-jeu">
+          <canvas id="piste" aria-label="Piste de rythme"></canvas>
+          <div id="leviers">
+            <button type="button" data-sens="-1" aria-label="Pencher à gauche">‹</button>
+            <button type="button" data-sens="1" aria-label="Pencher à droite">›</button>
+          </div>
         </div>
-        <p id="attente"></p>
-        <div id="geste">
-          <strong id="geste-nom">Échauffez-vous ici</strong>
-          <span id="geste-action">Tapez, maintenez, glissez, doublez, secouez, penchez : la machine répond.</span>
-        </div>
-        <button id="secousse-active" class="secondaire" type="button" hidden>Activer les capteurs de mouvement</button>
-        <p id="equipage"></p>
       </section>
+      <div id="pave" aria-hidden="true"></div>
 
-      <section id="jeu">
-        <canvas id="piste"></canvas>
-        <button id="arreter" class="discret" type="button">Arrêter</button>
-      </section>
-      <!-- Le pavé tactile sert au salon comme en partie. -->
-      <div id="pave" aria-label="Pavé de commande"></div>
-      <div id="leviers">
-        <button type="button" data-sens="-1" aria-label="Pencher à gauche"></button>
-        <button type="button" data-sens="1" aria-label="Pencher à droite"></button>
-      </div>
-
-      <section id="fin">
-        <p>Chantier terminé</p>
-        <h2 id="fin-mention"></h2>
-        <p id="fin-points"><strong id="fin-score">0</strong> points</p>
-        <p id="fin-rang"></p>
-        <dl id="fin-detail"></dl>
-        <p id="fin-societe"></p>
-        <div id="fin-chef">
-          <button id="rejouer" class="principal" type="button">Recommencer</button>
-          <button id="suivant" class="secondaire" type="button">Chantier suivant</button>
-          <button id="salon-retour" class="secondaire" type="button">Changer de chantier</button>
+      <section id="fin" aria-labelledby="fin-mention">
+        <div class="contenu carte fin-contenu">
+          <p class="libelle">Bilan de chantier</p>
+          <h2 id="fin-mention" tabindex="-1"></h2>
+          <p id="fin-points"><strong id="fin-score">0</strong> <span>/ 10 000 pts</span></p>
+          <p id="fin-rang"></p>
+          <p id="fin-ecart"></p>
+          <div id="fin-apport">
+            <p>Contribution à l’équipe <strong></strong></p>
+            <p>Meilleure série <strong></strong></p>
+          </div>
+          <dl id="fin-detail"></dl>
+          <p id="fin-societe"></p>
+          <div id="fin-chef">
+            <button id="rejouer" class="principal" type="button">Recommencer</button>
+            <button id="suivant" class="secondaire" type="button">Chantier suivant</button>
+            <button id="salon-retour" class="secondaire" type="button">Retour au salon</button>
+          </div>
+          <p id="fin-attente" role="status" hidden></p>
         </div>
       </section>
       <p id="coupure" role="status" hidden>Liaison perdue, reconnexion…</p>
     </main>
-    <noscript>Bourre Hero a besoin de JavaScript.</noscript>
+    <noscript>Ballast Hero a besoin de JavaScript.</noscript>
     <script type="module" src="js/demarrage.js"></script>
   </body>
 </html>
