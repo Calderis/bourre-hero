@@ -1,10 +1,12 @@
 // Téléphone : rejoint la salle, affiche sa file de rail, reconnaît les gestes et juge le rythme sur place.
 import { NIVEAUX, GESTES } from "./partition.js";
 import { rejoindreSalle, Horloge, dansArtefact } from "./reseau.js";
-import { Juge, Interimaire, NOTES_TEXTE } from "./juge.js";
+import { Juge, Interimaire, POINTS } from "./juge.js";
+import { noter } from "./classement.js";
 import { Piste } from "./piste.js";
 
 const $ = (s) => document.querySelector("#manette " + s);
+const mouvement = matchMedia("(prefers-reduced-motion: reduce)");
 const memo = {
   lire: (k) => { try { return localStorage.getItem("bh-" + k) || ""; } catch { return ""; } },
   poste: (v) => { try { return v ? sessionStorage.setItem("bh-poste", v) : sessionStorage.getItem("bh-poste"); } catch {} },
@@ -22,6 +24,8 @@ const identite = (() => {
 const PRENOMS = ["Momo", "Lulu", "Dédé", "Zaza", "Kiki", "Jojo", "Titi", "Nono", "Fifi", "Gégé", "Mimi", "Bébert"];
 
 let lien, horloge, piste, code, robot, prenom = "", partie = null, juge = null, interim = null, moi = { file: null, chef: false }, biais = 0, ecarts = [];
+const doigts = new Map();
+const gestesEssayes = new Set();
 
 export function demarrer(codeUrl, mode) {
   robot = mode === "robot";
@@ -33,6 +37,7 @@ export function demarrer(codeUrl, mode) {
     e.preventDefault();
     embaucher();
   });
+  $("#code").addEventListener("input", () => $("#code").removeAttribute("aria-invalid"));
   $("#changer").onclick = () => lien.envoyer({ t: "changer" });
   $("#secousse-active").onclick = activerSecousse;
   $("#lancer").onclick = () => lien.envoyer({ t: "chef", a: "lancer" });
@@ -46,8 +51,13 @@ export function demarrer(codeUrl, mode) {
       b.type = "button";
       b.innerHTML = "<b></b><span></span>";
       b.children[0].textContent = n.nom;
-      b.children[1].textContent = n.sous;
-      b.onclick = () => lien.envoyer({ t: "chef", a: "niveau", v: i });
+      b.children[1].textContent = n.tempo[0][1] + " BPM";
+      b.onclick = () => {
+        lien.envoyer({ t: "chef", a: "niveau", v: i });
+        const choix = $("#choix-mobile");
+        choix.open = false;
+        choix.querySelector("summary").focus({ preventScroll: true });
+      };
       return b;
     }),
   );
@@ -59,17 +69,35 @@ export function demarrer(codeUrl, mode) {
 }
 
 function vue(nom) {
-  document.getElementById("manette").dataset.vue = nom;
-  // Au salon le pavé se loge dans le cadre d'échauffement ; en partie il couvre l'écran.
-  const hote = nom === "salon" ? $("#geste") : document.getElementById("manette");
-  if ($("#pave").parentNode !== hote) hote.append($("#pave"));
+  const manette = document.getElementById("manette");
+  if (manette.dataset.vue === nom) return;
+  for (const d of doigts.values()) clearTimeout(d.essai);
+  doigts.clear();
+  ecouterGestes.dernier = 0;
+  manette.dataset.vue = nom;
+  const hote = nom === "salon" ? $("#geste") : nom === "jeu" ? $("#zone-jeu") : manette;
+  hote.append($("#pave"));
+  if (nom === "salon") {
+    $("#salon").scrollTop = 0;
+    $("#poste-file").focus({ preventScroll: true });
+  }
+  if (nom === "fin") {
+    $("#fin").scrollTop = 0;
+    $("#fin-mention").focus({ preventScroll: true });
+  }
 }
 
 /* ------------------------------------------------------------ connexion */
 
 function embaucher() {
-  code = $("#code").value.trim().toLowerCase();
-  if (!/^[a-z]{4}$/.test(code)) return ($("#avis").textContent = "Le code compte quatre lettres : il est affiché sur le grand écran.");
+  const champ = $("#code");
+  code = champ.value.trim().toLowerCase();
+  if (!/^[a-z]{4}$/.test(code)) {
+    $("#avis").textContent = "Entrez les quatre lettres affichées sur le grand écran.";
+    champ.setAttribute("aria-invalid", "true");
+    champ.focus();
+    return;
+  }
   prenom = ($("#prenom").value.trim() || (robot ? "Robot " : "") + PRENOMS[(Math.random() * PRENOMS.length) | 0]).slice(0, 14);
   if (!robot) memo.ecrire("prenom", prenom);
   $("#avis").textContent = "";
@@ -84,7 +112,7 @@ function embaucher() {
         horloge.demarrer();
         saluer();
       }
-      if (e === "introuvable") $("#avis").textContent = "Salle " + code.toUpperCase() + " introuvable. Vérifiez le code sur le grand écran ; nouvel essai en cours.";
+      if (e === "introuvable") $("#avis").textContent = `Salle ${code.toUpperCase()} introuvable. Vérifiez le code sur le grand écran. Nouvel essai en cours.`;
       if (e === "connexion") $("#avis").textContent = "Connexion au chantier…";
       $("#coupure").hidden = e === "relie" || !moi.file;
       if (e === "introuvable" && !moi.file) $("#entree button").disabled = false;
@@ -116,27 +144,38 @@ function recevoir(m) {
     document.getElementById("manette").dataset.file = m.file;
     $("#poste-nom").textContent = m.nom;
     $("#poste-file").textContent = m.file === "G" ? "File gauche" : "File droite";
-    $("#poste-role").textContent = m.file === "G" ? "Vous pilotez les bourroirs du rail gauche." : "Vous pilotez les bourroirs du rail droit.";
+    $("#file-jeu").textContent = $("#poste-file").textContent;
+    $("#poste-role").textContent = m.chef ? "Vous pilotez ce rail et lancez la partie." : "Suivez les notes de ce rail.";
     $("#chef").hidden = !m.chef;
     $("#attente").hidden = m.chef;
     $("#fin-chef").hidden = !m.chef;
+    $("#fin-attente").hidden = m.chef;
+    $("#fin-attente").textContent = m.chef ? "" : "En attente du chef de chantier.";
     $("#arreter").hidden = !m.chef;
     if (!partie) vue(m.phase === "fin" && $("#fin-mention").textContent ? "fin" : "salon");
   }
   if (m.t === "salon") {
+    const niv = NIVEAUX[m.niveau];
+    const charge = m.phase === "chargement";
     $("#equipage").textContent = m.n + (m.n > 1 ? " joueurs sur le chantier" : " joueur sur le chantier");
     [...$("#niveaux").children].forEach((b, i) => b.setAttribute("aria-pressed", i === m.niveau));
-    $("#lancer").disabled = m.phase === "chargement";
+    $("#niveau-mobile").textContent = niv.nom;
+    $("#lancer").disabled = $("#rejouer").disabled = $("#suivant").disabled = $("#salon-retour").disabled = charge;
     // Le navigateur du grand écran n'ouvre le son qu'après un clic sur sa propre page.
-    $("#avis-son").hidden = !m.muet;
-    $("#lancer").textContent = m.phase === "chargement" ? "Chauffe du moteur…" : "Lancer le chantier";
-    $("#attente").textContent = "Prochain chantier : " + NIVEAUX[m.niveau].nom + ". Le chef de chantier lance la partie.";
+    $("#avis-son").hidden = !m.muet && !m.erreur;
+    $("#avis-son").textContent = m.erreur || "Cliquez sur le grand écran pour activer le son, puis relancez.";
+    if (m.phase === "fin" || charge) {
+      $("#fin-attente").hidden = moi.chef && !charge && !m.muet && !m.erreur;
+      $("#fin-attente").textContent = charge ? "Préparation du chantier…" : m.erreur || (m.muet ? $("#avis-son").textContent : "En attente du chef de chantier.");
+    }
+    $("#lancer").textContent = charge ? "Préparation du chantier…" : "Lancer le chantier";
+    $("#attente").textContent = charge ? "Préparation du chantier…" : `${niv.nom}. Le chef de chantier lance la partie.`;
     if (m.phase === "salon" && partie) finirPartie();
     if (m.phase === "salon") vue("salon");
   }
   if (m.t === "partie") commencer(m);
   if (m.t === "cale" && partie) partie.debut = m.debut;
-  if (m.t === "etat" && partie) Object.assign(partie, { etat: m.e, combo: m.c });
+  if (m.t === "etat" && partie && partie.id === m.id) afficherCourse(m);
   if (m.t === "fin") resultat(m);
 }
 
@@ -145,7 +184,12 @@ function recevoir(m) {
 function commencer(m) {
   if (partie?.id === m.id) return void (partie.debut = m.debut);
   const niv = NIVEAUX[m.niveau];
-  partie = { id: m.id, niv, debut: m.debut, etat: 1, combo: 0, serie: 0, points: 0 };
+  partie = { id: m.id, niv, debut: m.debut, etat: 1, serie: m.serie || 0, record: m.serie || 0, brut: m.brut || 0 };
+  $("#rang").textContent = "—";
+  $("#points").textContent = "0 pt";
+  $("#apport").textContent = "Chantier +0";
+  $("#rival").textContent = "Classement sur 10 000";
+  afficherSerie(partie.serie);
   juge = new Juge(niv, moi.file, surResultat, (note) => {
     piste.prise(note);
     lien.envoyer({ t: "prise", i: note.i });
@@ -166,7 +210,16 @@ function surResultat(r) {
   const p = partie;
   p.serie = r.grade ? p.serie + 1 : 0;
   lien.envoyer({ t: "res", i: r.i, g: r.grade, d: Math.round(r.ecart * 1000) });
-  piste.verdict(r.note, r.grade, r.ecart, r.raison);
+  const gain = noter(p, POINTS[r.grade], juge.notes.length);
+  afficherSerie(p.serie);
+  if (p.serie > p.record) {
+    p.record = p.serie;
+    if (p.solo) $("#rival").textContent = "Meilleure série · " + p.record;
+  }
+  if ([5, 10, 20].includes(p.serie) && !mouvement.matches) {
+    $("#serie").animate([{ transform: "scale(0.92)" }, { transform: "scale(1.12)", offset: 0.4 }, { transform: "scale(1)" }], { duration: 270, easing: "ease-out" });
+  }
+  piste.verdict(r.note, r.grade, r.ecart, r.raison, gain);
   if (r.grade) navigator.vibrate?.(r.grade === 3 ? 25 : 12);
   else navigator.vibrate?.([40, 40, 60]);
   // Auto-calage : si tout tombe régulièrement tôt ou tard (enceinte Bluetooth, télé lente), on suit le joueur.
@@ -180,11 +233,38 @@ function surResultat(r) {
   }
 }
 
+function afficherSerie(n) {
+  const serie = $("#serie");
+  serie.classList.toggle("en-cadence", n >= 5);
+  serie.textContent = "Série " + n;
+}
+
+const nombre = (n) => n.toLocaleString("fr-FR");
+const place = (m) => (m.rang === 1 ? "1er" : m.rang + "e") + " / " + m.sur;
+
+function duel(m) {
+  if (m.ecart === 0) return "À égalité avec " + m.rival;
+  return m.ecart > 0 ? nombre(m.ecart) + " pts devant " + m.rival : "À " + nombre(-m.ecart) + " pts de " + m.rival;
+}
+
+function afficherCourse(m) {
+  partie.etat = m.e;
+  partie.solo = m.sur === 1;
+  partie.record = Math.max(partie.record, m.record ?? 0);
+  $("#rang").textContent = partie.solo ? "Solo" : place(m);
+  $("#points").textContent = nombre(m.points) + " pts";
+  $("#rival").textContent = partie.solo ? "Meilleure série · " + partie.record : duel(m);
+  $("#apport").textContent = "Chantier +" + nombre(m.apport);
+}
+
 function resultat(m) {
   finirPartie();
   $("#fin-mention").textContent = m.mention;
   $("#fin-score").textContent = m.points.toLocaleString("fr-FR");
-  $("#fin-rang").textContent = m.rang === 1 && m.points ? "Compagnon du mois" : m.sur === 1 ? "" : m.rang + "e sur " + m.sur;
+  $("#fin-rang").textContent = m.sur === 1 ? "Solo" : place(m) + (m.rang === 1 && m.points && m.ecart > 0 ? " · Compagnon du mois" : "");
+  $("#fin-ecart").textContent = m.sur > 1 ? duel(m) : "";
+  $("#fin-apport p:first-child strong").textContent = "+" + nombre(m.apport) + " pts";
+  $("#fin-apport p:last-child strong").textContent = m.record;
   $("#fin-detail").replaceChildren(
     ...["Parfaits", "Bien", "Limite", "Ratés"].map((nom, i) => {
       const d = document.createElement("div");
@@ -201,17 +281,17 @@ function resultat(m) {
 /* --------------------------------------------------------------- gestes */
 
 function ecouterGestes() {
-  const zone = $("#pave"),
-    doigts = new Map();
+  const zone = $("#pave");
   const instant = (e) => {
     // timeStamp = moment réel du contact, avant la file d'attente du navigateur.
     const age = performance.now() - e.timeStamp;
     return age >= 0 && age < 200 ? age / 1000 : 0;
   };
   zone.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || !e.isPrimary || doigts.size) return;
     e.preventDefault();
     zone.setPointerCapture?.(e.pointerId);
-    const d = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, age0: performance.now() - instant(e) * 1000, glisse: false, sens: 0, vire: 0, ext: e.clientX, exty: e.clientY, sy: 0 };
+    const d = { x0: e.clientX, y0: e.clientY, age0: performance.now() - instant(e) * 1000, glisse: false, sens: 0, vire: 0, ext: e.clientX, exty: e.clientY, sy: 0, juge };
     doigts.set(e.pointerId, d);
     piste.frappe();
     if (partie) juge.appui(temps() - instant(e));
@@ -250,19 +330,20 @@ function ecouterGestes() {
     if (!d) return;
     doigts.delete(e.pointerId);
     clearTimeout(d.essai);
-    if (partie) return juge.relache(temps());
+    if (d.juge && d.juge === juge) return juge.relache(temps() - instant(e));
+    if (e.type !== "pointerup") return;
     if (d.vire > 1) return;
     if (d.faitGlisse) return essayer("glisse", d.faitGlisse);
     if (performance.now() - d.age0 < 420) {
       const t = performance.now();
-      if (t - (ecouterGestes.dernier || 0) < 330) essayer("double"), (ecouterGestes.dernier = 0);
+      if (ecouterGestes.dernier && t - ecouterGestes.dernier < 330) essayer("double"), (ecouterGestes.dernier = 0);
       else essayer("tape"), (ecouterGestes.dernier = t);
     }
   };
   zone.addEventListener("pointerup", fin);
   zone.addEventListener("pointercancel", fin);
+  zone.addEventListener("lostpointercapture", fin);
   for (const ev of ["contextmenu", "selectstart", "dblclick", "gesturestart"]) document.addEventListener(ev, (e) => e.target.closest?.("#pave") && e.preventDefault());
-  zone.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
 }
 
 let dernierPic = 0;
@@ -316,6 +397,13 @@ async function activerSecousse(discret) {
 function essayer(nom, sens) {
   if (!moi.file || document.getElementById("manette").dataset.vue !== "salon") return;
   const g = Object.values(GESTES).find((x) => x.nom === nom);
+  if (!gestesEssayes.has(nom)) {
+    gestesEssayes.add(nom);
+    const repere = $(`#gestes-valides [data-geste="${nom}"]`);
+    repere.classList.add("valide");
+    repere.setAttribute("aria-label", g.ordre + " : essayé");
+    $("#gestes-compte").textContent = gestesEssayes.size === 5 ? "5 / 5 · Paré !" : `${gestesEssayes.size} / 5 gestes`;
+  }
   $("#geste-nom").textContent = g.ordre.toLowerCase().replace(/^./, (c) => c.toUpperCase()) + (sens ? (sens > 0 ? " à droite" : " à gauche") : "");
   $("#geste-action").textContent = g.action;
   $("#geste").dataset.geste = nom;

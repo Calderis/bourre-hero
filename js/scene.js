@@ -15,7 +15,7 @@ const X_BOURRAGE = COTES.tamp;
 const h = (a, b) => a + Math.random() * (b - a);
 const borne = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const doux = (x) => ((x = borne(x)), x * x * (3 - 2 * x));
-const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const mouvement = matchMedia("(prefers-reduced-motion: reduce)");
 
 /** Ordre de perte des pièces, de la plus discrète à la plus embarrassante. */
 export const PERTES = [
@@ -72,8 +72,9 @@ export class Scene3D {
     this.scene = new THREE.Scene();
     this.scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.03).texture;
     this.camera = new THREE.PerspectiveCamera(36, 1.6, 0.3, 700);
-    this.ratio = Math.min(devicePixelRatio || 1, 2);
-    const cible = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
+    const compact = matchMedia("(pointer: coarse)").matches;
+    this.ratio = Math.min(devicePixelRatio || 1, compact ? 1.35 : 1.75);
+    const cible = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: compact ? 2 : 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
     this.compo = new EffectComposer(r, cible);
     this.compo.addPass(new RenderPass(this.scene, this.camera));
     this.halo = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.4, 0.55, 0.9);
@@ -81,6 +82,7 @@ export class Scene3D {
     this.compo.addPass(new OutputPass());
 
     this.decor = new Decor(this.scene, r);
+    if (compact) this.decor.soleil.shadow.mapSize.set(1024, 1024);
     this.machine();
     this.fumee = new Nuage(this.scene, 900, false);
     this.feu = new Nuage(this.scene, 1100, true);
@@ -231,6 +233,7 @@ export class Scene3D {
     this.rendu.toneMappingExposure = a.expo;
     this.halo.strength = a.halo;
     this.halo.threshold = a.seuil;
+    this.rendu.shadowMap.needsUpdate = true;
   }
   restaurer() {
     this.epaves.vider();
@@ -363,10 +366,12 @@ export class Scene3D {
     }, code === "s" ? 420 : 130);
   }
   fete() {
+    if (mouvement.matches) return;
     const f = ["#dd450e", "#f2b90f", "#2b86d9", "#1fa35a", "#ffffff"];
     for (let i = 0; i < 150; i++) this.confettis.lancer(h(10, 34), h(4, 7), h(-3, 3), h(-3, 3), h(2, 8), h(-4, 4), { couleur: f[i % 5], vie: h(3, 6), taille: h(0.8, 1.5) });
   }
   artifice() {
+    if (mouvement.matches) return;
     const x = h(-10, 40),
       y = h(13, 21),
       z = h(-34, -16),
@@ -412,6 +417,7 @@ export class Scene3D {
   }
 
   maj({ t = -99, b = 0, enJeu = false, dt }) {
+    const calme = mouvement.matches;
     this.horloge += dt;
     const H = this.horloge,
       s = this.synchro,
@@ -421,7 +427,7 @@ export class Scene3D {
     if (enJeu && !this.cale) this.dist = this.origine + this.avance(b) - this.avance(-8);
     else {
       this.derive = (this.derive ?? 0.8) + ((this.cale ? 0 : this.vue === "bilan" ? 1.6 : 1.1) - (this.derive ?? 0.8)) * Math.min(1, dt * 1.4);
-      this.dist += this.derive * dt;
+      if (!calme) this.dist += this.derive * dt;
       this.origine = this.dist;
     }
     if (enJeu) this.derive = this.vitesse;
@@ -507,12 +513,12 @@ export class Scene3D {
     }
 
     // Lumières de la machine
-    const tourne = 0.5 + 0.5 * Math.sin(H * 9);
+    const tourne = calme ? 0.35 : 0.5 + 0.5 * Math.sin(H * 9);
     materiaux.beacon.emissive.copy(this.lueur).multiplyScalar(enJeu || s > 0 ? 0.4 + 3.4 * tourne : 0.4 + 1.2 * tourne);
     materiaux.lamp.emissive.set("#fff3d0").multiplyScalar((this.decor.a.projecteurs ? 1.6 : 0.5) + (enJeu ? claque * s * 1.5 : 0));
     materiaux.redlens.emissive.set("#ff2010").multiplyScalar(0.3 + casse * tourne * 1.6);
     this.rayons.forEach((m, i) => {
-      const f = enJeu ? doux((s - 0.62) / 0.2) * (0.16 + 0.24 * claque) * (this.decor.a.projecteurs ? 1.4 : 0.8) : 0;
+      const f = enJeu && !calme ? doux((s - 0.62) / 0.2) * (0.16 + 0.24 * claque) * (this.decor.a.projecteurs ? 1.4 : 0.8) : 0;
       m.visible = f > 0.004;
       m.material.uniforms.force.value = f;
       m.rotation.set(Math.sin(phase * 0.5 * Math.PI + i * 1.4) * 0.75, 0, Math.cos(phase * 0.25 * Math.PI + i) * 0.5);
@@ -529,7 +535,7 @@ export class Scene3D {
       if (s > 0.78) for (let i = 0; i < 26; i++) this.feu.emettre(28.04, 4.2, 0.25, h(-0.7, 0.7), h(5, 11), h(-0.7, 0.7), { vie: h(0.25, 0.6), taille: h(0.35, 0.75), croit: -0.6, couleur: Math.random() < 0.5 ? "#ff8a1e" : "#ffd23c" });
       if (s > 0.88 && Math.floor(phase) % 4 === 0) this.artifice();
       if (s > 0.8 && Math.floor(phase) % 16 === 0) this.fete();
-      if (this.decor.a.pluie && Math.floor(phase) % 16 === 12) this.decor.foudre();
+      if (!calme && this.decor.a.pluie && Math.floor(phase) % 16 === 12) this.decor.foudre();
     }
     if (this.cale && Math.random() < dt * 24) this.fumee.emettre(h(6, 30), 2.6, h(-1, 1), h(-0.3, 0.3), h(1, 2.4), h(-0.3, 0.3), { vie: h(1.5, 3), taille: 0.6, croit: 1, couleur: "#4b4844", a: 0.4, frein: 0.5 });
 
@@ -575,9 +581,10 @@ export class Scene3D {
 
   cameraMaj(dt, b, enJeu) {
     const H = this.horloge;
+    const calme = mouvement.matches;
     let v,
       coupe = false;
-    if (this.vue === "jeu" && enJeu) {
+    if (this.vue === "jeu" && enJeu && !calme) {
       const pas = this.niv.niveau >= 4 ? 16 : 12,
         i = Math.max(0, Math.floor(b / pas)),
         patron = this.niv.evenements.some((e) => b >= e.b && b < e.b + 4) || (this.directeur.visible && b < 4),
@@ -599,16 +606,12 @@ export class Scene3D {
           if (!this.suivi.vu) (coupe = true), (this.suivi.vu = true);
         }
       }
-    } else if (this.vue === "bilan") {
-      const a = 0.75 + Math.sin(H * 0.09) * 0.45;
-      v = { p: [19 + 25 * Math.cos(a), 5.5, 25 * Math.sin(a)], c: [19, 1.6, 0], f: 36 };
-      coupe = this.plan.cle !== "bilan";
-      this.plan = { cle: "bilan" };
     } else {
-      const a = 0.7 + Math.sin(H * 0.07) * 0.3;
-      v = { p: [19.5 + 33 * Math.cos(a), 5.4 + Math.sin(H * 0.11), 33 * Math.sin(a)], c: [19.5, 1.2, 0], f: 36 };
-      coupe = this.plan.cle !== "salon";
-      this.plan = { cle: "salon" };
+      const a = 0.66 + (calme ? 0 : Math.sin(H * 0.11) * 0.09);
+      const distance = this.vue === "bilan" ? 29 : 35;
+      v = { p: [21 + distance * Math.cos(a), 6.1, distance * Math.sin(a)], c: [21, 1.75, -0.75], f: 33 };
+      coupe = this.plan.cle !== this.vue;
+      this.plan = { cle: this.vue };
     }
     const k = coupe ? 1 : 1 - Math.exp(-dt * 7);
     this.p.lerp(this.V.set(...v.p), k);
@@ -617,7 +620,7 @@ export class Scene3D {
     this.secousse *= Math.exp(-dt * 5);
     const j = calme ? 0 : this.secousse * 0.2 + (enJeu ? 0.012 * Math.exp(-(b - Math.floor(b)) * 8) * (0.4 + this.synchro) : 0);
     // Portrait ou fenêtre étroite : on élargit pour garder la machine dans le cadre.
-    const etroit = borne(1.45 / this.camera.aspect, 1, 2.1);
+    const etroit = borne(1.48 / this.camera.aspect, 1, 2.45);
     this.camera.position.copy(this.p).sub(this.c).multiplyScalar(etroit).add(this.c);
     this.camera.position.x += Math.sin(H * 61) * j;
     this.camera.position.y = Math.max(0.12, this.camera.position.y + Math.sin(H * 73) * j);
@@ -646,6 +649,10 @@ export class Scene3D {
       this.fumee.mat.uniforms.echelle.value = this.feu.mat.uniforms.echelle.value = ht * this.ratio * 1.45;
     }
     this.camera.updateProjectionMatrix();
+    if (!this.rendu.shadowMap.autoUpdate) {
+      this.imagesOmbre = ((this.imagesOmbre || 0) + 1) % 3;
+      if (this.imagesOmbre === 0) this.rendu.shadowMap.needsUpdate = true;
+    }
     this.compo.render(dt);
     this.adapter(dt);
   }
@@ -654,7 +661,8 @@ export class Scene3D {
     const m = this.mesure;
     if (document.hidden || dt > 0.2) return;
     m.s += dt;
-    if (++m.n < 75) return;
+    m.n++;
+    if (m.s < 1.6) return;
     const moy = m.s / m.n;
     this.ips = Math.round(1 / moy);
     m.n = m.s = 0;

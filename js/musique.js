@@ -565,7 +565,10 @@ export function rendreMorceau(niveau) {
         };
         await Promise.all(Array.from({ length: Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 2)) }, ouvrier));
         return normaliser(await mastering(sortie, sr), 0.15);
-      })(),
+      })().catch((e) => {
+        cache.delete(niveau.id);
+        throw e;
+      }),
     );
   return cache.get(niveau.id);
 }
@@ -716,7 +719,7 @@ export class Sono {
     this.busBruits.gain.value = 0.5;
     this.busBruits.connect(this.maitre);
     this.bruits = {};
-    this.pret = Promise.all(
+    this.pret = Promise.allSettled(
       Object.entries(BRUITS).map(async ([nom, [duree, f]]) => {
         const c = new OfflineAudioContext(2, Math.ceil((duree + 0.1) * 44100), 44100);
         f(new Orchestre(c, (b) => b));

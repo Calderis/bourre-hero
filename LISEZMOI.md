@@ -1,4 +1,4 @@
-# Bourre Hero
+# Ballast Hero
 
 Jeu de rythme de chantier ferroviaire, 100 % navigateur. Un grand écran (ordinateur, télé, vidéoprojecteur) affiche la bourreuse 108-32 U ; chaque téléphone devient une manette. De 1 à 100 joueurs, répartis entre la file gauche et la file droite.
 
@@ -15,10 +15,10 @@ Ouvrir <https://calderis.github.io/bourre-hero/> sur le grand écran, puis scann
    ```
 
 2. Ouvrir `http://localhost:8080` sur le grand écran.
-3. Scanner le QR code avec chaque téléphone, donner un prénom, appuyer sur « Prendre son poste ».
-4. Cliquer une fois sur le grand écran pour ouvrir le son, puis « Lancer le chantier » (depuis l'écran ou depuis le téléphone du chef de chantier, le premier arrivé).
+3. Scanner le QR code avec chaque téléphone, entrer un prénom si souhaité, puis appuyer sur « Rejoindre ». On peut aussi ouvrir l’adresse du jeu sur le téléphone et saisir les quatre lettres affichées sur le grand écran.
+4. Choisir un chantier. Appuyer sur « Lancer le chantier » sur le grand écran ou sur le téléphone du chef de chantier, le premier arrivé. Si le navigateur bloque le son, cliquer une fois sur le grand écran, puis relancer.
 
-Seul ? Un intérimaire automatique tient l'autre file. Sans téléphone, « Jouer au clavier » suffit, à une ou deux personnes.
+Avec un seul téléphone, un intérimaire automatique tient l'autre file. Sans téléphone, « Jouer au clavier » lance la partie, à une ou deux personnes. Le menu « Commandes clavier » détaille les touches. Dans une salle avec des téléphones, « Ajouter le clavier » permet de jouer avec les deux types de commande.
 
 Double-cliquer sur `index.html` ne fonctionne pas : les navigateurs refusent les modules JavaScript hors d'un serveur.
 
@@ -30,6 +30,8 @@ Le HTTPS est nécessaire pour la vraie secousse du téléphone : en `http://`, l
 
 ## Les gestes
 
+Sur la manette, la zone d’échauffement valide les cinq gestes que vous essayez. Vous pouvez lancer la partie à tout moment.
+
 | Sur la voie | Geste | Effet |
 | --- | --- | --- |
 | TAPE | taper | frapper une traverse |
@@ -39,6 +41,13 @@ Le HTTPS est nécessaire pour la vraie secousse du téléphone : en `http://`, l
 | TAPE ×2 | double tap | passage rapide |
 
 Clavier, file gauche : S taper, Q et D glisser, Z secouer. File droite : flèche bas taper, gauche et droite glisser, haut secouer. Échap arrête la partie.
+
+## Marquer des points
+
+Le grand écran affiche les trois premiers en direct. Sur la manette, suivez votre rang, votre série et l’écart avec la personne à rattraper. En tête, vous voyez votre avance. Les ex æquo partagent le même rang. L’intérimaire est hors classement.
+
+- **Score individuel** — Chaque file vaut 10 000 points, même si elle comporte moins de notes. Un « Parfait » rapporte toute la valeur de la note, un « Bien » 70 %, un « Limite » 40 % et un raté 0 %. Le gain apparaît sous la zone de frappe.
+- **Chantier** — Le compteur vert indique votre contribution au score collectif. Chaque geste vaut 100, 70, 40 ou 0 points, divisés par le nombre de joueurs de votre file puis multipliés par le coefficient collectif. Les bonus de synchro entre files reviennent à toute l’équipe.
 
 ## Comment ça tient le rythme
 
@@ -56,3 +65,5 @@ Les téléphones parlent directement à l'écran (WebRTC). Pour se trouver au d�
 ## Composants
 
 three.js 0.188, PeerJS 1.5.5 et qrcode-generator 2.0.4 (licence MIT). Polices Big Shoulders Stencil, Barlow et Barlow Condensed (SIL Open Font License) ; textes complets dans `LICENCES-TIERS.md`. Musiques et bruitages synthétisés par le jeu.
+
+L’illustration d’accueil `images/arcade-chantier.webp` a été créée pour le jeu avec OpenAI ImageGen et encodée en WebP (960 × 640). Le logo `images/ballast-hero.webp` est une version détourée sur fond transparent de l’illustration fournie par le créateur du jeu.

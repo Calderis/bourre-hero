@@ -1,6 +1,8 @@
 // Bandeau du bas : la voie vue de dessus, façon plan de chantier. Rail gauche en haut, rail droit en bas.
 import { COULEURS, ENCRE, picto } from "./dessin.js";
 
+const mouvement = matchMedia("(prefers-reduced-motion: reduce)");
+
 export class Plan {
   constructor(canvas) {
     this.c = canvas;
@@ -23,45 +25,45 @@ export class Plan {
       this.c.height = Math.round(H * r);
     }
     g.setTransform(r, 0, 0, r, 0, 0);
-    g.fillStyle = "#f6f7f5";
+    if (!W || !H) return;
+    g.fillStyle = "#241735";
     g.fillRect(0, 0, W, H);
-    g.fillStyle = "#1f2427";
-    g.fillRect(0, 0, W, 3);
-    const x0 = W * 0.2,
-      pas = Math.max(80, (W * 0.8) / 9),
+    const compact = W < 580,
+      x0 = Math.max(compact ? 76 : 155, W * 0.19),
+      pas = Math.max(compact ? 44 : 70, (W - x0) / 8),
       X = (t) => x0 + (t - b) * pas,
-      yG = H * 0.3,
+      yG = H * 0.26,
       yD = H * 0.74,
-      e = H * 0.3,
-      ms = performance.now();
+      e = Math.min(H * 0.34, pas * 0.75),
+      ms = performance.now(),
+      calme = mouvement.matches,
+      accent = ["#ffe35c", "#9cdeff"];
     // Traverses : une par demi-temps, renforcée sur le premier temps de chaque mesure
     for (let t = Math.floor((b - x0 / pas) * 2) / 2; t < b + (W - x0) / pas + 1; t += 0.5) {
       const un = Number.isInteger(t),
         mes = un && ((t % 4) + 4) % 4 === 0;
-      g.fillStyle = mes ? "#a7afb0" : un ? "#cbd0cf" : "#e0e3e1";
-      g.fillRect(X(t) - pas * 0.085, H * 0.09, pas * 0.17, H * 0.86);
-      if (mes && t >= 0) {
-        g.fillStyle = "#1f2427";
-        g.font = '600 15px "Barlow Condensed", sans-serif';
-        g.textAlign = "center";
-        g.fillText("PK " + (t / 4 + 1), X(t) + pas * 0.25, H * 0.545);
-      }
+      g.fillStyle = mes ? "#664d81" : un ? "#543e6d" : "#3e2d54";
+      g.fillRect(X(t) - (mes ? 2 : 1), H * 0.08, mes ? 4 : 2, H * 0.84);
     }
     for (const y of [yG, yD]) {
-      g.fillStyle = "#1f2427";
-      g.fillRect(0, y - 4, W, 2);
-      g.fillRect(0, y + 2, W, 2);
+      g.fillStyle = "#78638d";
+      g.fillRect(0, y - 5, W, 2);
+      g.fillRect(0, y + 3, W, 2);
     }
     // Zone de bourrage
-    g.fillStyle = "#1f242714";
-    g.fillRect(x0 - pas * 0.3, 0, pas * 0.6, H);
+    g.fillStyle = "#eef5ea13";
+    g.fillRect(x0 - e * 0.59, 0, e * 1.18, H);
+    g.fillStyle = "#d5dde0";
+    g.fillRect(x0 - 1, 0, 2, H);
     for (const [file, y] of [["G", yG], ["D", yD]]) {
       const p = Math.max(0, 1 - (ms - this.coups[file]) / 160),
         t = tenues[file] ? 1 : p;
-      g.lineWidth = 4 + t * 4;
-      g.strokeStyle = t ? "#dd450e" : "#1f2427";
-      const c = e * (0.56 - 0.07 * t);
-      g.strokeRect(x0 - c, y - c, 2 * c, 2 * c);
+      g.lineWidth = 2 + t * 2;
+      g.strokeStyle = accent[file === "G" ? 0 : 1];
+      const c = e * 0.56;
+      g.beginPath();
+      g.roundRect(x0 - c, y - c, 2 * c, 2 * c, 5);
+      g.stroke();
     }
     // Notes
     for (const n of niv.notes) {
@@ -75,12 +77,14 @@ export class Plan {
       if (n.l) {
         g.fillStyle = COULEURS[n.k];
         g.globalAlpha *= 0.45;
-        g.fillRect(x, y - c * 0.3, X(n.b + n.l) - x, c * 0.6);
+        g.fillRect(x, y - c * 0.3, Math.max(0, X(n.b + n.l) - x), c * 0.6);
         g.globalAlpha = st === "rate" ? 0.3 : 1;
       }
       g.fillStyle = COULEURS[n.k];
-      g.fillRect(x - c / 2, y - c / 2, c, c);
-      picto(g, n, x, y, c * 0.62, ENCRE[n.k], ms / 1000);
+      g.beginPath();
+      g.roundRect(x - c / 2, y - c / 2, c, c, 5);
+      g.fill();
+      picto(g, n, x, y, c * 0.62, ENCRE[n.k], calme ? 0 : ms / 1000);
       if (n.duo != null && n.file === "G" && !st) {
         // Trait de liaison : les deux files frappent ensemble.
         g.fillStyle = COULEURS[n.k];
@@ -90,24 +94,26 @@ export class Plan {
     }
     this.eclats = this.eclats.filter((k) => ms - k.q < 260);
     for (const k of this.eclats) {
-      const a = (ms - k.q) / 260,
+      const a = calme ? 0 : (ms - k.q) / 260,
         y = k.file === "G" ? yG : yD,
         c = e * (0.5 + a * 0.5);
       g.globalAlpha = 1 - a;
       g.lineWidth = 7 * (1 - a) + 1;
-      g.strokeStyle = k.grade ? COULEURS[k.k] : "#c3221c";
+      g.strokeStyle = k.grade ? COULEURS[k.k] : "#ff9a90";
       g.strokeRect(x0 - c, y - c, c * 2, c * 2);
       g.globalAlpha = 1;
     }
-    g.font = '700 21px "Barlow Condensed", sans-serif';
+    g.font = `700 ${compact ? 16 : 21}px "Barlow Condensed", sans-serif`;
     g.textAlign = "left";
     g.textBaseline = "middle";
-    for (const [t, y] of [["File gauche", yG], ["File droite", yD]]) {
-      const l = g.measureText(t).width;
-      g.fillStyle = "#1f2427";
-      g.fillRect(0, y - 16, l + 30, 32);
-      g.fillStyle = "#fff";
-      g.fillText(t, 16, y + 1);
+    for (const [i, y] of [yG, yD].entries()) {
+      const t = compact ? (i ? "Droite" : "Gauche") : (i ? "File droite" : "File gauche");
+      const l = g.measureText(t).width, retrait = compact ? 12 : 16;
+      g.fillStyle = "#241735";
+      g.fillRect(0, y - 17, l + retrait * 2, 34);
+      g.fillStyle = accent[i];
+      g.fillRect(0, y - 12, 3, 24);
+      g.fillText(t, retrait, y);
     }
   }
 }
