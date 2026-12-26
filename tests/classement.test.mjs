@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classer, contribuer, noter } from "../js/classement.js";
+import { classement, classer, contribuer, enregistrer, noter, place } from "../js/classement.js";
 import { NIVEAUX } from "../js/partition.js";
 import { POINTS } from "../js/juge.js";
 
@@ -62,4 +62,29 @@ test("après reconnexion le gain affiché ne recompte pas les points déjà obte
   const reprise = { brut: 500 };
   assert.equal(noter(reprise, 100, 42), 239);
   assert.equal(reprise.points, 1429);
+});
+
+test("une entreprise garde son meilleur score, sans cumul", () => {
+  assert.equal(enregistrer("Bétonneurs SA", "lundi", 1200.4), true);
+  assert.equal(enregistrer("betonneurs  sa", "lundi", 800), false);
+  assert.equal(enregistrer("Bétonneurs SA", "lundi", 1200), false);
+  assert.deepEqual(classement("lundi").map((e) => [e.nom, e.score]), [["Bétonneurs SA", 1200]]);
+  assert.equal(enregistrer("Bétonneurs SA", "lundi", 1500), true);
+  assert.equal(place("Bétonneurs SA", "lundi").score, 1500);
+});
+
+test("chaque niveau a son propre classement", () => {
+  enregistrer("Voie Libre", "lundi", 2000);
+  enregistrer("Voie Libre", "nuit", 300);
+  assert.deepEqual(classement("lundi").map((e) => e.nom), ["Voie Libre", "Bétonneurs SA"]);
+  assert.deepEqual(place("Bétonneurs SA", "lundi").devant, { nom: "Voie Libre", score: 2000 });
+  assert.deepEqual(classement("nuit").map((e) => e.score), [300]);
+  assert.equal(place("Bétonneurs SA", "nuit"), null);
+  assert.deepEqual(classement("retard"), []);
+});
+
+test("un score nul ou sans nom n'entre pas au classement", () => {
+  assert.equal(enregistrer("Rien SA", "retard", 0), false);
+  assert.equal(enregistrer("  ", "retard", 500), false);
+  assert.deepEqual(classement("retard"), []);
 });
