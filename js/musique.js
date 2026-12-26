@@ -340,8 +340,8 @@ const MORCEAUX = {
     }
   },
 
-  // La mineur, accordéon de guinguette, chaque café accélère le suivant.
-  cafe(o, mesures) {
+  // La mineur, accordéon de guinguette, la cadence monte sans relâche.
+  cadence(o, mesures) {
     const A = [["A2", "E2", ["A3", "C4", "E4"]], ["A2", "E2", ["A3", "C4", "E4"]], ["E2", "B2", ["G#3", "B3", "D4"]], ["E2", "B2", ["G#3", "B3", "D4"]], ["D2", "A2", ["A3", "D4", "F4"]], ["A2", "E2", ["A3", "C4", "E4"]], ["E2", "B2", ["G#3", "B3", "D4"]], ["A2", "E2", ["A3", "C4", "E4"]]];
     const B = [["C3", "G2", ["G3", "C4", "E4"]], ["G2", "D3", ["G3", "B3", "F4"]], ["G2", "D3", ["G3", "B3", "F4"]], ["C3", "G2", ["G3", "C4", "E4"]], ["F2", "C3", ["A3", "C4", "F4"]], ["C3", "G2", ["G3", "C4", "E4"]], ["E2", "B2", ["G#3", "B3", "D4"]], ["A2", "E2", ["A3", "C4", "E4"]]];
     const ca = ["A4.5 B4.5 C5.5 D5.5 E51 E51", "F5.5 E5.5 D5.5 C5.5 B41 A41", "G#4.5 B4.5 E5.5 D5.5 C51 B41", "B4.5 C5.5 D5.5 B4.5 G#41 E41", "D5.5 E5.5 F5.5 G5.5 A51 F51", "E5.5 D5.5 C5.5 B4.5 A41 C51", "B4.5 C5.5 B4.5 A4.5 G#4.5 F#4.5 G#4.5 B4.5", "A41 E5.5 E5.5 A51 -1"];
@@ -374,7 +374,7 @@ const MORCEAUX = {
           if (p >= 24) o.puce(x, l, midi(n) + 12, 0.035, 0.4);
         });
       } else {
-        // Cuillère contre tasse.
+        // Clé contre rail, pour donner la mesure.
         for (const x of [0, 0.75, 1.5, 2, 3]) o.puce(b + x, 0.2, "E7", 0.06, 0.3, "sine");
       }
       if (p % 8 === 7) o.montee(b + 2, 2, 0.12);

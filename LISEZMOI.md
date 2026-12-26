@@ -29,11 +29,11 @@ Déposer le dossier tel quel sur n'importe quel hébergement statique en **HTTPS
 
 Le HTTPS est nécessaire pour la vraie secousse et la vraie inclinaison du téléphone : en `http://`, les navigateurs coupent les capteurs de mouvement. Sans capteur, on frotte l'écran du doigt, et cela compte comme une secousse ; dans les virages, deux leviers apparaissent sur les bords de l'écran.
 
-## Le classement des entreprises
+## Les classements des entreprises
 
-Chaque chantier ajoute à l'entreprise les mètres de voie parcourus, qu'il soit terminé, cassé ou abandonné en route. Le grand écran affiche les cinq premières et, au bilan, l'écart à combler pour doubler la suivante. Les niveaux longs et rapides rapportent davantage.
+Chaque niveau a son propre classement. Une entreprise y figure avec son meilleur score d'équipe : rejouer ne cumule rien, seul un score plus élevé remplace l'ancien. Un chantier cassé ou abandonné en route compte pour les points déjà marqués. Sur l'accueil, les onglets 1 à 5 affichent les cinq premières de chaque niveau ; le bilan montre le classement du chantier joué et le score à battre.
 
-Le classement est enregistré dans le navigateur du grand écran : il survit aux rechargements, mais il n'est pas partagé entre plusieurs écrans, et effacer les données du site le remet à zéro.
+Les classements sont enregistrés dans le navigateur du grand écran : ils survivent aux rechargements, mais ils ne sont pas partagés entre plusieurs écrans, et effacer les données du site les remet à zéro.
 
 ## Les gestes
 

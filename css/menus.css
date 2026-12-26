@@ -102,7 +102,12 @@
 #accueil .logo-marque { width: auto; height: 23.5em; margin-top: -0.4em; font-size: 1em; filter: drop-shadow(0 0.5em 0 #1c0f3366); }
 #classement { grid-area: 1 / 1 / 3 / 2; align-self: end; padding: 1.1em 1.1em 1.2em; margin-bottom: 0.5em; }
 #classement h2 { font-size: 1.5em; color: var(--jaune); text-align: center; text-shadow: 0 0.12em 0 var(--trait); }
-#classement .palmares { gap: 0.4em; margin-top: 0.8em; }
+#onglets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4em; margin-top: 0.7em; }
+#onglets button { min-height: 2em; padding: 0.2em 0 0.3em; border: 0.16em solid var(--trait); border-radius: 0.6em; background: #6b48b8; color: #fff; font: 400 1.15em/1 var(--titre); }
+#onglets button:hover { background: #8561d6; }
+#onglets [aria-pressed="true"], #onglets [aria-pressed="true"]:hover { background: var(--jaune); color: var(--trait); }
+#classement-niveau { margin-top: 0.6em; text-align: center; font: 400 1.1em/1.1 var(--titre); }
+#classement .palmares { gap: 0.4em; margin-top: 0.6em; }
 #classement .palmares li { grid-template-columns: 2.3em minmax(0, 1fr) auto; align-items: center; gap: 0.6em; padding: 0.42em 0.7em 0.42em 0.4em; border-radius: 0.7em; background: #351c70; font: 600 1.15em/1.1 Barlow, sans-serif; }
 #classement .palmares li span:first-child { padding: 0.25em 0 0.3em; border-radius: 0.5em; background: #6b48b8; text-align: center; font: 400 1em/1 var(--titre); }
 #classement .palmares li:nth-child(1) span:first-child { background: var(--jaune); color: var(--trait); }

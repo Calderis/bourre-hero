@@ -5,7 +5,7 @@ import { Juge, Interimaire, JugeVirage, pencheur, POINTS, SEUIL } from "./juge.j
 import { Inclinometre } from "./inclinaison.js";
 import { Piste } from "./piste.js";
 import { portrait, affiche } from "./vignettes.js";
-import { distance, rangTexte, nettoyer, noter } from "./classement.js";
+import { pts, rangTexte, nettoyer, noter } from "./classement.js";
 
 const $ = (s) => document.querySelector("#manette " + s);
 const mouvement = matchMedia("(prefers-reduced-motion: reduce)");
@@ -321,7 +321,7 @@ function resultat(m) {
     }),
   );
   const s = m.societe;
-  $("#fin-societe").textContent = s ? `${s.nom} : +${distance(s.gain)}, ${distance(s.total)} au total, ${rangTexte(s.rang)} sur ${s.sur}. ${s.relance}` : "";
+  $("#fin-societe").textContent = s ? `${s.record ? "Nouveau record pour" : "Record de"} ${s.nom} sur « ${s.chantier} » : ${pts(s.score)}, ${rangTexte(s.rang)} sur ${s.sur}. ${s.relance}` : "";
   $("#suivant").hidden = !m.suite;
   vue("fin");
 }

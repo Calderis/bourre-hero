@@ -23,8 +23,10 @@
         <h1><img class="logo-marque" src="images/ballast-hero.webp" alt="Ballast Hero" width="1200" height="806" /></h1>
         <aside id="classement" class="panneau">
           <h2>Meilleures entreprises</h2>
+          <div id="onglets" role="group" aria-label="Classement par niveau"></div>
+          <p id="classement-niveau" aria-live="polite"></p>
           <ol class="palmares"></ol>
-          <p id="classement-vide">Aucun kilomètre bourré. La première place est libre.</p>
+          <p id="classement-vide">Aucun score sur ce chantier. La première place est libre.</p>
         </aside>
         <div class="appel">
           <button id="creer" class="geant" type="button">Créer une entreprise</button>
@@ -129,7 +131,7 @@
           <div id="b-societe" hidden>
             <p id="b-distance"></p>
             <p id="b-relance"></p>
-            <ol class="palmares" aria-label="Classement des entreprises"></ol>
+            <ol class="palmares" aria-label="Classement des entreprises sur ce chantier"></ol>
           </div>
           <table id="b-equipes">
             <thead><tr><th scope="col">File</th><th scope="col">Précision</th><th scope="col">Parfaits</th><th scope="col">Ratés</th></tr></thead>

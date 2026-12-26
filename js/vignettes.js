@@ -50,8 +50,9 @@ const AFFICHES = {
   aube: () => cadre(`<path fill="#ff9d7a" d="M0 0h200v160H0z"/>${rayons(100, 104, "#ffb98a")}
     <g class="sujet"><circle cx="100" cy="86" r="41" fill="#ffe35c" ${T}/><path d="M85 80q4-6 9 0M106 80q4-6 9 0M88 94q12 9 24 0" fill="none" ${T}/></g>${voie("#8a5fa8", "#b9a3c4")}`),
   jour: () => cadre(`<path fill="#66c8f5" d="M0 0h200v160H0z"/><path d="M8 44q2-15 17-12q9-16 24-4q15-2 14 16zM142 32q2-11 13-9q7-12 19-3q12-2 12 12z" fill="#fff"/>${voie("#6fc77a", "#cfc3b4")}
-    <g class="sujet"><path d="M86 24q-9-9 0-17M103 24q-9-9 0-17" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M129 50h11q14 0 14 15t-15 16h-11" fill="none" stroke="${TRAIT}" stroke-width="13"/><path d="M129 50h11q14 0 14 15t-15 16h-11" fill="none" stroke="#ff7a3d" stroke-width="6"/>
-    <path d="M58 36h72v50q0 21-21 21H79q-21 0-21-21z" fill="#ff7a3d" ${T}/><ellipse cx="94" cy="37" rx="36" ry="9" fill="#5b3220" ${T}/><path d="M60 62h68v12H60z" fill="#fff3a1"/></g>`),
+    <g class="sujet"><path d="M52 98a50 50 0 1 1 96 0z" fill="#fff" ${T}/>
+    <g fill="none" stroke-width="13"><path d="M64 84a36 36 0 0 1 18-33" stroke="#5fe0a0"/><path d="M82 51a36 36 0 0 1 36 0" stroke="#ffd93b"/><path d="M118 51a36 36 0 0 1 18 33" stroke="#ff5d6e"/></g>
+    <path d="M96 80l31-22-23 30z" fill="${TRAIT}" ${T}/><circle cx="100" cy="84" r="9" fill="#ff7a3d" ${T}/></g>`),
   nuit: () => cadre(`<path fill="#2a2370" d="M0 0h200v160H0z"/><g fill="#fff"><circle cx="24" cy="26" r="2.5"/><circle cx="58" cy="14" r="2"/><circle cx="102" cy="22" r="2.5"/><circle cx="182" cy="66" r="2"/><circle cx="72" cy="48" r="2"/></g>
     <path d="M44 56L132 112H12z" fill="#fff3a1" opacity=".45"/>${voie("#1c1a4d", "#575089")}
     <path d="M36 62v58M22 120h28" fill="none" ${T}/><path d="M24 40l29 6-5 21-29-7z" fill="#ffd93b" ${T}/>

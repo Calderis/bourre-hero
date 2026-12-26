@@ -9,7 +9,7 @@ import { Scene3D } from "./scene.js";
 import { Plan } from "./plan.js";
 import { inscrire } from "./machine.js";
 import { portrait, PLACE_LIBRE, affiche } from "./vignettes.js";
-import { classement, crediter, place, distance, relance, rangTexte, nettoyer, classer, contribuer, noter } from "./classement.js";
+import { classement, enregistrer, place, pts, relance, rangTexte, nettoyer, classer, contribuer, noter } from "./classement.js";
 
 const $ = (s) => document.querySelector("#ecran " + s);
 const nombre = (n) => Math.round(n).toLocaleString("fr-FR");
@@ -17,6 +17,7 @@ const mouvement = matchMedia("(prefers-reduced-motion: reduce)");
 const E = {
   phase: "salon", // salon | chargement | jeu | fin
   niveau: 0,
+  tableau: 0, // chantier dont le classement est affiché
   joueurs: new Map(), // identité → joueur
   liens: new Map(), // lien réseau → identité
   clavier: false,
@@ -45,6 +46,14 @@ export async function demarrer() {
       b.style.setProperty("--temps-battement", 60_000 / n.tempo[0][1] + "ms");
       b.setAttribute("aria-label", `${n.nom}, ${n.sous}, difficulté ${n.niveau} sur 5`);
       b.onclick = () => choisir(i);
+      return b;
+    }),
+  );
+  $("#onglets").replaceChildren(
+    ...NIVEAUX.map((n, i) => {
+      const b = Object.assign(document.createElement("button"), { type: "button", textContent: n.niveau, title: n.nom });
+      b.setAttribute("aria-label", `Niveau ${n.niveau}, ${n.nom}`);
+      b.onclick = () => ((E.tableau = i), afficherClassement());
       return b;
     }),
   );
@@ -135,7 +144,7 @@ addEventListener("resize", () => scene && vue(document.getElementById("ecran").d
 
 /* ------------------------------------------------------------ entreprise */
 
-/** Nom choisi par le chef de chantier : peint sur le train, crédité des mètres bourrés. */
+/** Nom choisi par le chef de chantier : peint sur le train, inscrit aux classements. */
 function nommer(nom) {
   if (E.phase === "jeu" || E.phase === "chargement") return;
   const n = nettoyer(nom);
@@ -150,17 +159,20 @@ function nommer(nom) {
   actualiser();
 }
 
-/** Les cinq premières, plus la nôtre si elle est plus loin. */
+/** Classement du chantier affiché : les cinq premières, plus la nôtre si elle est plus loin. */
 function afficherClassement() {
-  const tout = classement(),
-    nous = place(E.entreprise)?.id;
+  const niv = NIVEAUX[E.tableau],
+    tout = classement(niv.id),
+    nous = place(E.entreprise, niv.id)?.id;
+  [...$("#onglets").children].forEach((b, i) => b.setAttribute("aria-pressed", i === E.tableau));
+  $("#classement-niveau").textContent = `Niveau ${niv.niveau} · ${niv.nom}`;
   for (const ol of document.querySelectorAll("#ecran .palmares")) {
     const lignes = tout.map((e, i) => [e, i]).filter(([e, i]) => i < 5 || e.id === nous);
     ol.replaceChildren(
       ...lignes.map(([e, i]) => {
         const li = document.createElement("li");
         if (e.id === nous) li.className = "nous";
-        for (const t of [rangTexte(i + 1), e.nom, distance(e.metres)]) li.append(Object.assign(document.createElement("span"), { textContent: t }));
+        for (const t of [rangTexte(i + 1), e.nom, pts(e.score)]) li.append(Object.assign(document.createElement("span"), { textContent: t }));
         return li;
       }),
     );
@@ -175,14 +187,11 @@ function afficherClassement() {
   $("#classement").classList.toggle("vide", !tout.length);
 }
 
-/** Mètres de voie parcourus depuis le premier temps. */
-const metresBourres = (p) => p.niv.foulee * Math.max(0, Math.min(p.niv.battements, p.niv.battement(p.casse ? p.arret : maintenant())));
-
 /** Une seule fois par chantier, qu'il soit mené au bout, cassé ou abandonné. */
 function compter(p) {
-  if (p.metres != null) return;
-  p.metres = Math.round(metresBourres(p));
-  crediter(p.entreprise, p.metres);
+  if (p.record != null) return;
+  p.record = enregistrer(p.entreprise, p.niv.id, p.score);
+  E.tableau = NIVEAUX.indexOf(p.niv);
   afficherClassement();
 }
 
@@ -347,7 +356,7 @@ function actualiser() {
   const equipage = presents().filter((j) => !j.bot),
     n = equipage.length;
   const charge = E.phase === "chargement",
-    dejaLa = place(E.entreprise);
+    dejaLa = NIVEAUX.filter((x) => place(E.entreprise, x.id)).length;
   $("#creer").disabled = !scene;
   $("#reprendre").hidden = !E.entreprise || !scene;
   $("#reprendre").textContent = "Reprendre " + E.entreprise;
@@ -359,7 +368,7 @@ function actualiser() {
     : !n
       ? "Il manque du monde : connectez un téléphone ou prenez le clavier."
       : dejaLa
-        ? `Déjà ${distance(dejaLa.metres)} au compteur, ${rangTexte(dejaLa.rang)} au classement.`
+        ? `Entreprise déjà classée sur ${dejaLa} chantier${dejaLa > 1 ? "s" : ""}. Seul un meilleur score comptera.`
         : "";
   $("#demarrer").disabled = charge || !scene || !constituee();
   $("#demarrer").textContent = charge ? "Préparation…" : "Lancer le chantier";
@@ -717,7 +726,6 @@ const maintenant = () => (performance.now() - partie.debut) / 1000;
 
 function casser() {
   partie.casse = true;
-  partie.arret = maintenant();
   sono.caler();
   sono.bruit("casse", { v: 1, vitesse: 0.7 });
   scene.effondrement();
@@ -777,8 +785,8 @@ function bilan() {
     return { g, p: n ? (g[3] * 100 + g[2] * 70 + g[1] * 40) / n / 100 : 0 };
   };
   compter(p);
-  const societe = place(p.entreprise);
-  $("#b-distance").textContent = societe ? `${p.entreprise} : +${distance(p.metres)}, ${distance(societe.metres)} au compteur.` : "";
+  const societe = place(p.entreprise, p.niv.id);
+  $("#b-distance").textContent = societe ? p.record ? `Nouveau record pour ${p.entreprise} : ${pts(societe.score)}.` : `Le record de ${p.entreprise} reste à ${pts(societe.score)}.` : "";
   $("#b-relance").textContent = societe ? relance(societe) : "";
   const tout = precision(tous).p,
     m = p.casse ? MENTIONS[0] : MENTIONS.findLast(([s]) => tout >= Math.max(0, s) && s > 0) || MENTIONS[1];
@@ -804,7 +812,7 @@ function bilan() {
     ...(compte.size ? [...compte].slice(0, 8).map(([x, n]) => x + (n > 1 ? " ×" + n : "")) : ["Rien. Pas même un boulon."]).map((t) => Object.assign(document.createElement("li"), { textContent: t })),
   );
   const bilanEntreprise = societe && {
-    nom: p.entreprise, gain: p.metres, total: societe.metres, rang: societe.rang, sur: societe.sur, relance: relance(societe),
+    nom: p.entreprise, record: p.record, score: societe.score, chantier: p.niv.nom, rang: societe.rang, sur: societe.sur, relance: relance(societe),
   };
   $("#b-societe").hidden = !societe;
   rang.forEach(({ j, bilan }) => envoyer(j, { t: "fin", mention: m[1], ...bilan, g: j.stats.g, suite: E.niveau < NIVEAUX.length - 1, societe: bilanEntreprise }));
@@ -819,7 +827,7 @@ function bilan() {
 function auSalon() {
   if (!scene || E.phase === "chargement") return;
   sono?.stop(0.3);
-  // Chantier arrêté en route : les mètres déjà bourrés restent acquis.
+  // Chantier arrêté en route : le score déjà marqué compte.
   if (partie) compter(partie);
   partie = null;
   E.phase = "salon";

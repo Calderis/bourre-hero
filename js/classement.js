@@ -1,13 +1,13 @@
-// Classement des entreprises : kilomètres bourrés cumulés, partie après partie.
-// Il est gardé dans le navigateur du grand écran (pas de serveur) : chaque écran a le sien.
-const CLE = "bh-classement";
+// Classements des entreprises : un tableau par chantier, où chacune n'a que son meilleur score.
+// Ils sont gardés dans le navigateur du grand écran (pas de serveur) : chaque écran a les siens.
+const CLE = "bh-scores";
 export const NOM_MAX = 24;
 
 export const nettoyer = (nom) => String(nom ?? "").replace(/\s+/g, " ").trim().slice(0, NOM_MAX).trim();
 /** « Bétonneurs  SA » et « betonneurs sa » sont la même maison. */
 const identifiant = (nom) => nettoyer(nom).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-let memoire = {};
+let memoire = {}; // chantier → entreprise → { nom, score }
 function lire() {
   try {
     const v = JSON.parse(localStorage.getItem(CLE));
@@ -16,38 +16,41 @@ function lire() {
   return memoire;
 }
 
-/** Entreprises de la plus lointaine à la moins avancée. */
-export function classement() {
-  return Object.entries(lire())
+/** Entreprises classées sur un chantier, du meilleur score au moins bon. */
+export function classement(chantier) {
+  return Object.entries(lire()[chantier] || {})
     .map(([id, e]) => ({ id, ...e }))
-    .sort((a, b) => b.metres - a.metres || a.nom.localeCompare(b.nom, "fr"));
+    .sort((a, b) => b.score - a.score || a.nom.localeCompare(b.nom, "fr"));
 }
 
-/** Ajoute les mètres d'un chantier au compteur de l'entreprise. */
-export function crediter(nom, metres) {
-  const id = identifiant(nom);
-  if (!id || !(metres >= 1)) return;
+/** Retient le score s'il bat celui de l'entreprise sur ce chantier. Renvoie vrai pour un record. */
+export function enregistrer(nom, chantier, score) {
+  const id = identifiant(nom),
+    points = Math.round(score);
+  if (!id || !(points >= 1)) return false;
   const tout = lire(),
-    e = tout[id] || { metres: 0, chantiers: 0 };
-  tout[id] = { nom: nettoyer(nom), metres: e.metres + Math.round(metres), chantiers: e.chantiers + 1 };
+    tableau = (tout[chantier] ||= {});
+  if (points <= tableau[id]?.score) return false;
+  tableau[id] = { nom: nettoyer(nom), score: points };
   try {
     localStorage.setItem(CLE, JSON.stringify(tout));
   } catch {}
+  return true;
 }
 
-/** Place de l'entreprise : { rang, sur, metres, devant: { nom, ecart } | null }, ou null si elle n'a rien bourré. */
-export function place(nom) {
-  const l = classement(),
+/** Place de l'entreprise sur un chantier : { id, rang, sur, score, devant: { nom, score } | null }, ou null si elle n'y a rien marqué. */
+export function place(nom, chantier) {
+  const l = classement(chantier),
     i = l.findIndex((e) => e.id === identifiant(nom));
   if (i < 0) return null;
   const d = l[i - 1];
-  return { id: l[i].id, rang: i + 1, sur: l.length, metres: l[i].metres, devant: d ? { nom: d.nom, ecart: d.metres - l[i].metres + 1 } : null };
+  return { id: l[i].id, rang: i + 1, sur: l.length, score: l[i].score, devant: d ? { nom: d.nom, score: d.score } : null };
 }
 
-export const distance = (m) => (m < 1000 ? Math.round(m) + " m" : (m / 1000).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " km");
+export const pts = (n) => Math.round(n).toLocaleString("fr-FR") + (Math.round(n) > 1 ? " pts" : " pt");
 export const rangTexte = (r) => (r === 1 ? "1re" : r + "e");
 /** La phrase qui donne envie de repartir. */
-export const relance = (p) => (p.devant ? `Encore ${distance(p.devant.ecart)} pour doubler ${p.devant.nom}.` : p.sur > 1 ? "En tête du classement. Creusez l’écart." : "En tête. Qui viendra vous doubler ?");
+export const relance = (p) => (p.devant ? `Score à battre : ${pts(p.devant.score)}, par ${p.devant.nom}.` : p.sur > 1 ? "En tête du classement. Qui fera mieux ?" : "En tête. Qui viendra vous doubler ?");
 
 // Les deux files n'ont pas toujours le même nombre de notes.
 // Un sans-faute vaut 10 000 points sur chacune, indépendamment du combo collectif.

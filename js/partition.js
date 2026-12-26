@@ -93,7 +93,7 @@ const suite = (lib, texte) =>
 const BRUTS = [
   {
     id: "lundi",
-    nom: "Lundi 6 h",
+    nom: "Lundi 8 h",
     sous: "Échauffement tranquille",
     niveau: 1,
     tempo: [[0, 92]],
@@ -106,11 +106,11 @@ const BRUTS = [
     decor: "aube",
   },
   {
-    id: "cafe",
-    nom: "Pause café",
+    id: "cadence",
+    nom: "Montée en cadence",
     sous: "Accélération progressive",
     niveau: 2,
-    // Rampe continue : le café fait effet.
+    // Rampe continue : l'équipe prend son rythme.
     tempo: [[0, 96], [8, 96], [136, 152, "rampe"]],
     mesures: suite({ ...FACILE, ...MOYEN }, "v v  a2 b1 a4 b2  b1 b4 h1 b2  b3 b3 b0 b5  b7 b8 b9 b6  a4 b4 h2 b9  b0 b5 b7 b8  b2 g2 h3 b9  b0 a4 s1 a2 v"),
     virages: [[6, 3, 1], [16, 2, -1], [18, 2, 1], [27, 3, -1]],
@@ -136,7 +136,7 @@ const BRUTS = [
   },
   {
     id: "retard",
-    nom: "Retard de chantier",
+    nom: "Restitution tardive",
     sous: "Vitesse infernale",
     niveau: 4,
     tempo: [[0, 166]],
