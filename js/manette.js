@@ -139,13 +139,16 @@ function embaucher() {
     message: recevoir,
     etat(e) {
       if (e === "relie") {
+        $("#avis").textContent = "";
         horloge.demarrer();
         saluer();
       }
       if (e === "introuvable") $("#avis").textContent = `Salle ${code.toUpperCase()} introuvable. Vérifiez le code sur le grand écran. Nouvel essai en cours.`;
+      if (e === "injoignable") $("#avis").textContent = "Le service de mise en relation ne répond pas. Vérifiez l’accès à internet du téléphone. Nouvel essai en cours.";
+      if (e === "bloque") $("#avis").textContent = "Le réseau empêche la liaison avec le grand écran. Mettez le téléphone et l’écran sur le même Wi-Fi, ou utilisez un partage de connexion. Nouvel essai en cours.";
       if (e === "connexion") $("#avis").textContent = "Connexion au chantier…";
       $("#coupure").hidden = e === "relie" || !moi.file;
-      if (e === "introuvable" && !moi.file) $("#entree button").disabled = false;
+      if (["introuvable", "injoignable", "bloque"].includes(e) && !moi.file) $("#entree button").disabled = false;
     },
   });
   horloge = new Horloge((m) => lien.envoyer(m));

@@ -81,10 +81,23 @@ async function hoteDirect(salle, sur, relie, delie) {
   } catch {
     return sur.etat("Mise en relation indisponible", false);
   }
-  let essais = 0;
+  // Même jeton à chaque reprise : le serveur nous rend notre code au lieu de le croire pris par un autre.
+  const jeton = codeAleatoire() + codeAleatoire();
+  let essais = 0,
+    minuteur = 0;
   const ouvrir = () => {
-    const pair = new Peer(PREFIXE + salle.code, { debug: 0 });
+    const pair = new Peer(PREFIXE + salle.code, { debug: 0, token: jeton });
     salle.pair = pair;
+    // Une seule reprise à la fois. Les liaisons déjà établies survivent à la perte du serveur de
+    // mise en relation : on s'y reconnecte sans jamais détruire un pair encore utilisable.
+    const reprendre = () => {
+      if (salle.pair !== pair || minuteur) return;
+      minuteur = setTimeout(() => {
+        minuteur = 0;
+        if (pair.destroyed) ouvrir();
+        else if (pair.disconnected) pair.reconnect();
+      }, Math.min(15000, 1500 * ++essais));
+    };
     pair.on("open", () => {
       essais = 0;
       sur.etat("Salle ouverte", true);
@@ -97,14 +110,16 @@ async function hoteDirect(salle, sur, relie, delie) {
       c.on("error", () => delie(id));
       c.on("iceStateChanged", (e) => ["failed", "closed"].includes(e) && delie(id));
     });
-    // Les liaisons déjà établies survivent à la perte du serveur de mise en relation.
     pair.on("disconnected", () => {
-      sur.etat("Reconnexion…", false);
-      setTimeout(() => !pair.destroyed && pair.disconnected && pair.reconnect(), 1500);
+      if (salle.pair !== pair) return;
+      sur.etat("Service de mise en relation injoignable, nouvel essai…", false);
+      reprendre();
     });
     pair.on("error", (e) => {
+      if (salle.pair !== pair) return;
       if (e.type === "unavailable-id" && !salle.liens.size) {
         // Code déjà pris (ou page rechargée trop vite) : on en tire un autre.
+        salle.pair = null;
         pair.destroy();
         salle.code = codeAleatoire();
         try {
@@ -114,10 +129,7 @@ async function hoteDirect(salle, sur, relie, delie) {
         sur.code?.(salle.code);
         return ouvrir();
       }
-      if (["network", "server-error", "socket-error", "socket-closed"].includes(e.type)) {
-        sur.etat("Pas de connexion internet", false);
-        if (pair.destroyed || !pair.open) setTimeout(() => (pair.destroy(), ouvrir()), Math.min(15000, 2000 * ++essais));
-      }
+      if (["network", "server-error", "socket-error", "socket-closed", "unavailable-id"].includes(e.type)) reprendre();
     });
   };
   sur.etat("Ouverture de la salle…", false);
@@ -151,7 +163,9 @@ async function hoteSalon(salle, sur, relie, delie) {
 /* -------------------------------------------------------------- téléphone */
 
 /**
- * Rejoint la salle `code`. `sur` = { message(msg), etat("connexion"|"relie"|"perdu"|"introuvable") }.
+ * Rejoint la salle `code`. `sur` = { message(msg), etat(e) }, où e vaut
+ * "connexion", "relie", "perdu", "introuvable" (aucune salle à ce code), "injoignable" (serveur de mise en
+ * relation muet) ou "bloque" (salle trouvée, mais le réseau empêche la liaison directe).
  * Renvoie { envoyer(msg), fermer() }.
  */
 export function rejoindreSalle(code, sur) {
@@ -241,10 +255,12 @@ export function rejoindreSalle(code, sur) {
     const appeler = () => {
       if (ferme) return;
       const pair = new Peer({ debug: 0 });
-      let relance = false;
+      let relance = false,
+        relie = false;
       const recommencer = (etat) => {
         if (relance || ferme) return;
         relance = true;
+        clearTimeout(garde);
         envoi = null;
         pair.destroy();
         sur.etat(etat);
@@ -252,21 +268,23 @@ export function rejoindreSalle(code, sur) {
       };
       coupe = () => pair.destroy();
       addEventListener("pagehide", coupe, { once: true });
-      const garde = setTimeout(() => recommencer("perdu"), 12000);
+      const garde = setTimeout(() => recommencer(pair.open ? "bloque" : "injoignable"), 12000);
       pair.on("open", () => {
         const c = pair.connect(PREFIXE + code, { reliable: true, serialization: "json" });
         c.on("open", () => {
           clearTimeout(garde);
           essais = 0;
+          relie = true;
           pret((m) => c.open && c.send(m));
         });
         c.on("data", (m) => sur.message(m));
-        c.on("close", () => recommencer("perdu"));
-        c.on("iceStateChanged", (e) => e === "failed" && recommencer("perdu"));
+        c.on("close", () => recommencer(relie ? "perdu" : "bloque"));
+        c.on("iceStateChanged", (e) => e === "failed" && recommencer(relie ? "perdu" : "bloque"));
       });
       pair.on("error", (e) => {
-        clearTimeout(garde);
-        recommencer(e.type === "peer-unavailable" ? "introuvable" : "perdu");
+        // Une fois relié, le serveur de mise en relation ne sert plus : sa perte ne coupe pas la liaison.
+        if (relie) return;
+        recommencer(e.type === "peer-unavailable" ? "introuvable" : ["webrtc", "browser-incompatible"].includes(e.type) ? "bloque" : "injoignable");
       });
     };
     appeler();
