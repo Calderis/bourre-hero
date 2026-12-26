@@ -107,7 +107,7 @@ const BRUTS = [
   },
   {
     id: "cadence",
-    nom: "Montée en cadence",
+    nom: "Bourrage d’appareils",
     sous: "Accélération progressive",
     niveau: 2,
     // Rampe continue : l'équipe prend son rythme.
