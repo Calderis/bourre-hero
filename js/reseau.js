@@ -3,6 +3,7 @@
 //   direct  : WebRTC de navigateur à navigateur (PeerJS ; son serveur public ne sert qu'à la mise en relation)
 //   salon   : canal temps réel fourni par la page quand elle est hébergée comme artefact Claude
 //   onglets : BroadcastChannel, pour jouer ou tester dans plusieurs onglets du même navigateur
+import { CONFIG } from "./config.js";
 const ALPHABET = "abcdefghjkmnpqrstuvwxyz";
 const PREFIXE = "bourre-hero-1-";
 export const dansArtefact = () => typeof window.claude?.use === "function";
@@ -21,6 +22,27 @@ function chargerPeer() {
     s.onerror = () => ko(new Error("PeerJS introuvable"));
     document.head.append(s);
   });
+}
+
+/**
+ * Options réseau de PeerJS. Avec un relais configuré, la liaison passe même entre deux réseaux qui
+ * s'ignorent (4G, Wi-Fi d'entreprise). S'il ne répond pas, on garde les serveurs par défaut de PeerJS.
+ */
+async function optionsPeer() {
+  let relais = CONFIG.relais;
+  if (!relais?.length) return { debug: 0 };
+  try {
+    if (typeof relais === "string") {
+      const r = await fetch(relais, { signal: AbortSignal.timeout(5000) });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      relais = await r.json();
+    }
+    if (!Array.isArray(relais) || !relais.length) throw new Error("liste vide");
+    return { debug: 0, config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, ...relais], sdpSemantics: "unified-plan" } };
+  } catch (e) {
+    console.warn("Relais indisponible :", e.message);
+    return { debug: 0, sansRelais: true };
+  }
 }
 
 /* ------------------------------------------------------------------ écran */
@@ -75,18 +97,20 @@ function hoteOnglets(salle, sur, relie, delie) {
 }
 
 async function hoteDirect(salle, sur, relie, delie) {
+  sur.etat("Ouverture de la salle…", false);
   let Peer;
   try {
     Peer = await chargerPeer();
   } catch {
     return sur.etat("Mise en relation indisponible", false);
   }
+  const { sansRelais, ...options } = await optionsPeer();
   // Même jeton à chaque reprise : le serveur nous rend notre code au lieu de le croire pris par un autre.
   const jeton = codeAleatoire() + codeAleatoire();
   let essais = 0,
     minuteur = 0;
   const ouvrir = () => {
-    const pair = new Peer(PREFIXE + salle.code, { debug: 0, token: jeton });
+    const pair = new Peer(PREFIXE + salle.code, { ...options, token: jeton });
     salle.pair = pair;
     // Une seule reprise à la fois. Les liaisons déjà établies survivent à la perte du serveur de
     // mise en relation : on s'y reconnecte sans jamais détruire un pair encore utilisable.
@@ -100,7 +124,7 @@ async function hoteDirect(salle, sur, relie, delie) {
     };
     pair.on("open", () => {
       essais = 0;
-      sur.etat("Salle ouverte", true);
+      sur.etat(sansRelais ? "Salle ouverte, relais indisponible : même Wi-Fi conseillé" : "Salle ouverte", true);
     });
     pair.on("connection", (c) => {
       const id = "d:" + c.peer;
@@ -132,7 +156,6 @@ async function hoteDirect(salle, sur, relie, delie) {
       if (["network", "server-error", "socket-error", "socket-closed", "unavailable-id"].includes(e.type)) reprendre();
     });
   };
-  sur.etat("Ouverture de la salle…", false);
   ouvrir();
 }
 
@@ -252,9 +275,10 @@ export function rejoindreSalle(code, sur) {
       return sur.etat("introuvable");
     }
     let essais = 0;
-    const appeler = () => {
+    const appeler = async () => {
+      const { sansRelais, ...options } = await optionsPeer();
       if (ferme) return;
-      const pair = new Peer({ debug: 0 });
+      const pair = new Peer(options);
       let relance = false,
         relie = false;
       const recommencer = (etat) => {

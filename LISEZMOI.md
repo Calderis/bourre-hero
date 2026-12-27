@@ -29,6 +29,17 @@ Déposer le dossier tel quel sur n'importe quel hébergement statique en **HTTPS
 
 Le HTTPS est nécessaire pour la vraie secousse et la vraie inclinaison du téléphone : en `http://`, les navigateurs coupent les capteurs de mouvement. Sans capteur, on frotte l'écran du doigt, et cela compte comme une secousse ; dans les virages, deux leviers apparaissent sur les bords de l'écran.
 
+## Jouer en 4G/5G ou sur des Wi-Fi différents
+
+Sans relais, certains réseaux empêchent les téléphones de joindre le grand écran s'ils ne sont pas sur le même Wi-Fi. Pour une présentation ouverte à tous, configurer un relais TURN, une seule fois :
+
+1. Créer un compte gratuit sur <https://dashboard.metered.ca/signup> (20 Go par mois).
+2. Dans la partie « TURN Server » du tableau de bord, créer un identifiant (« credential ») sans date d'expiration et copier sa clé `apiKey`. Ne jamais utiliser la `secretKey`.
+3. Dans `js/config.js`, renseigner `relais: "https://VOTRE-APPLI.metered.live/api/v1/turn/credentials?apiKey=VOTRE-CLE"`.
+4. Publier, recharger le grand écran, puis essayer avec un téléphone en 4G, Wi-Fi coupé.
+
+Si le relais ne répond pas, le grand écran l'indique sous le code de salle. Le relais ne sert que lorsque la liaison directe est impossible ; les échanges y restent chiffrés de bout en bout.
+
 ## Les classements des entreprises
 
 Chaque niveau a son propre classement. Une entreprise y figure avec son meilleur score d'équipe : rejouer ne cumule rien, seul un score plus élevé remplace l'ancien. Un chantier cassé ou abandonné en route compte pour les points déjà marqués. Sur l'accueil, les onglets 1 à 5 affichent les cinq premières de chaque niveau ; le bilan montre le classement du chantier joué et le score à battre.
@@ -65,11 +76,11 @@ La musique sort du grand écran. Chaque téléphone cale son horloge sur celle d
 
 ## Réseau et vie privée
 
-Les téléphones parlent directement à l'écran (WebRTC). Pour se trouver au départ, ils passent par le serveur public gratuit de PeerJS (`0.peerjs.com`), un service tiers : il faut donc un accès internet, même en local. Ce serveur voit le code de la salle et les adresses IP, pas les prénoms ni le jeu. Un serveur de Google (`stun.l.google.com`) indique aussi à chaque appareil son adresse publique. Si la liaison directe est impossible, les relais de PeerJS transmettent les échanges, chiffrés de bout en bout. Certains réseaux d'entreprise bloquent WebRTC ; un partage de connexion règle alors le problème.
+Les téléphones parlent directement à l'écran (WebRTC). Pour se trouver au départ, ils passent par le serveur public gratuit de PeerJS (`0.peerjs.com`), un service tiers : il faut donc un accès internet, même en local. Ce serveur voit le code de la salle et les adresses IP, pas les prénoms ni le jeu. Un serveur de Google (`stun.l.google.com`) indique aussi à chaque appareil son adresse publique. Si la liaison directe est impossible, le relais configuré dans `js/config.js`, ou à défaut ceux de PeerJS, transmet les échanges, chiffrés de bout en bout. Certains réseaux d'entreprise bloquent WebRTC ; un partage de connexion règle alors le problème.
 
 ## Réglages
 
-`js/config.js` : adresse publique à mettre dans le QR code et nombre maximal de joueurs.
+`js/config.js` : adresse publique à mettre dans le QR code, relais pour les téléphones hors du Wi-Fi et nombre maximal de joueurs.
 `js/partition.js` : niveaux, tempos, notes, virages, difficulté (`casse` et `soin`, en points de machine par note).
 
 ## Composants
